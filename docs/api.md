@@ -197,3 +197,72 @@ Request body:
 { "ids": ["NOTIFICATION_ID_1", "NOTIFICATION_ID_2"] }
 ```
 
+## Dashboard
+
+### Employee dashboard overview
+
+`GET /api/v1/dashboard`
+
+Returns the same role-aware overview data used by the web dashboard, including
+summary cards, active work, monthly insights, calendar items and notifications.
+
+## Attendance history and corrections
+
+### Monthly attendance history
+
+`GET /api/v1/attendance/history?month=YYYY-MM`
+
+Returns the authenticated user's attendance records and monthly totals for
+marked, completed, late and half days, worked minutes and overtime minutes.
+
+### List my attendance correction requests
+
+`GET /api/v1/attendance/regularizations`
+
+### Request an attendance correction
+
+`POST /api/v1/attendance/regularizations`
+
+```json
+{
+  "dateKey": "YYYY-MM-DD",
+  "requestedCheckIn": "09:30",
+  "requestedCheckOut": "18:30",
+  "workMode": "OFFICE|WFH|FIELD",
+  "reason": "Attendance was missed because..."
+}
+```
+
+## My salary
+
+`GET /api/v1/salary`
+
+Employee-only. Returns the authenticated employee's current salary structure,
+recent payslips, current projection and deduction history. It never accepts a
+user ID, so one employee cannot request another employee's salary.
+
+## My documents
+
+### List my documents
+
+`GET /api/v1/documents`
+
+### Upload my document
+
+`POST /api/v1/documents`
+
+Content-Type: `multipart/form-data`
+
+- `documentType`: one of the documented employee document types
+- `file`: required, maximum 25 MB
+- `note`: optional
+- `expiryDate`: optional `YYYY-MM-DD`
+
+### Delete my document
+
+`DELETE /api/v1/documents/{documentId}`
+
+The mobile document endpoints are employee-only and always operate on the
+authenticated employee's records. Manager and administrator document
+management remains available through the web dashboard.
+
