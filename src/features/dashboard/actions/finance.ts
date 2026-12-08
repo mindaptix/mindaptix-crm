@@ -1,0 +1,123 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getCurrentSession } from "@/features/auth/lib/auth-session";
+import connectDb from "@/database/mongodb/connect";
+import { FINANCE_CATEGORIES, FinanceEntryModel, type FinanceCategory } from "@/database/mongodb/models/finance/finance-entry";
+import { parseCsv } from "@/features/clients/csv";
+
+type FinanceState = { error?: string; success?: string };
+
+const REVENUE_CATEGORIES: FinanceCategory[] = ["RECURRING", "TEMPORARY", "ONE_TIME", "PROSPECT"];
+
+async function requireSuperAdmin() {
+  const session = await getCurrentSession();
+  return session && session.user.role === "SUPER_ADMIN" ? session : null;
+}
+
+function num(formData: FormData, key: string) {
+  const n = Number(String(formData.get(key) ?? "").replace(/,/g, "").trim() || 0);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
+export async function saveFinanceEntry(_previous: FinanceState, formData: FormData): Promise<FinanceState> {
+  const session = await requireSuperAdmin();
+  if (!session) return { error: "Only the Super Admin can manage finance." };
+
+  const id = String(formData.get("entryId") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const category = String(formData.get("category") ?? "").trim() as FinanceCategory;
+  const currency: "INR" | "USD_HOURLY" = String(formData.get("currency") ?? "INR") === "USD_HOURLY" ? "USD_HOURLY" : "INR";
+  const fields = {
+    amountInr: num(formData, "amountInr"),
+    hourlyUsd: num(formData, "hourlyUsd"),
+    hoursPerDay: num(formData, "hoursPerDay"),
+    daysPerMonth: num(formData, "daysPerMonth"),
+    platformFeePercent: num(formData, "platformFeePercent"),
+    usdInrRate: num(formData, "usdInrRate"),
+    receivedInr: num(formData, "receivedInr"),
+  };
+  if (name.length < 2) return { error: "Name is required." };
+  if (!FINANCE_CATEGORIES.includes(category)) return { error: "Select a valid category." };
+  if (Object.values(fields).some((v) => Number.isNaN(v))) return { error: "Amounts must be positive numbers." };
+  if (fields.platformFeePercent > 100) return { error: "Fee % cannot be above 100." };
+  if (currency === "USD_HOURLY" && fields.usdInrRate <= 0) return { error: "Enter the USD→INR rate." };
+
+  const doc = {
+    kind: (REVENUE_CATEGORIES.includes(category) ? "REVENUE" : "EXPENSE") as "REVENUE" | "EXPENSE",
+    category,
+    name,
+    currency,
+    ...fields,
+    active: formData.getAll("active").includes("on"),
+    notes: String(formData.get("notes") ?? "").trim().slice(0, 600),
+  };
+
+  await connectDb();
+  if (id) {
+    const updated = await FinanceEntryModel.findByIdAndUpdate(id, { $set: doc }, { runValidators: true });
+    if (!updated) return { error: "Entry not found." };
+  } else {
+    await FinanceEntryModel.create({ ...doc, createdByUserId: session.user.id });
+  }
+  revalidatePath("/dashboard/finance");
+  return { success: id ? "Entry updated." : "Entry added." };
+}
+
+export async function deleteFinanceEntry(_previous: FinanceState, formData: FormData): Promise<FinanceState> {
+  if (!await requireSuperAdmin()) return { error: "Only the Super Admin can manage finance." };
+  await connectDb();
+  const result = await FinanceEntryModel.findByIdAndDelete(String(formData.get("entryId") ?? "").trim());
+  if (!result) return { error: "Entry not found." };
+  revalidatePath("/dashboard/finance");
+  return { success: "Entry deleted." };
+}
+
+/**
+ * Imports entries from a CSV with headers:
+ * name,category,amount_inr,received_inr,hourly_usd,hours_per_day,days_per_month,fee_percent,usd_inr_rate,notes
+ * Rows whose name + category already exist are updated, others are added.
+ */
+export async function importFinanceCsv(_previous: FinanceState, formData: FormData): Promise<FinanceState> {
+  const session = await requireSuperAdmin();
+  if (!session) return { error: "Only the Super Admin can manage finance." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV file." };
+  if (file.size > 200 * 1024) return { error: "CSV is too large." };
+
+  const [header, ...rows] = parseCsv(await file.text());
+  const col = (n: string) => (header ?? []).findIndex((h) => h.trim().toLowerCase() === n);
+  const c = { name: col("name"), category: col("category"), amount: col("amount_inr"), received: col("received_inr"), usd: col("hourly_usd"), hours: col("hours_per_day"), days: col("days_per_month"), fee: col("fee_percent"), rate: col("usd_inr_rate"), notes: col("notes") };
+  if (c.name < 0 || c.category < 0) return { error: "CSV needs at least 'name' and 'category' columns." };
+  const val = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
+  const n = (r: string[], i: number) => { const x = Number(val(r, i).replace(/,/g, "") || 0); return Number.isFinite(x) && x >= 0 ? x : 0; };
+
+  await connectDb();
+  let count = 0;
+  for (const r of rows) {
+    const name = val(r, c.name);
+    const category = val(r, c.category).toUpperCase() as FinanceCategory;
+    if (name.length < 2 || !FINANCE_CATEGORIES.includes(category)) continue;
+    const hourlyUsd = n(r, c.usd);
+    const doc = {
+      kind: (REVENUE_CATEGORIES.includes(category) ? "REVENUE" : "EXPENSE") as "REVENUE" | "EXPENSE",
+      category,
+      name,
+      currency: (hourlyUsd > 0 ? "USD_HOURLY" : "INR") as "INR" | "USD_HOURLY",
+      amountInr: n(r, c.amount),
+      receivedInr: n(r, c.received),
+      hourlyUsd,
+      hoursPerDay: n(r, c.hours),
+      daysPerMonth: n(r, c.days),
+      platformFeePercent: Math.min(100, n(r, c.fee)),
+      usdInrRate: n(r, c.rate),
+      notes: val(r, c.notes).slice(0, 600),
+      active: true,
+    };
+    await FinanceEntryModel.updateOne({ name, category }, { $set: doc, $setOnInsert: { createdByUserId: session.user.id } }, { upsert: true, runValidators: true });
+    count++;
+  }
+  if (!count) return { error: "No valid rows found in the CSV." };
+  revalidatePath("/dashboard/finance");
+  return { success: `Imported ${count} entries.` };
+}

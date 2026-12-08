@@ -19,6 +19,9 @@ import { AllDocumentsPanel } from "@/features/dashboard/components/all-documents
 import { HolidayCalendarPanel } from "@/features/dashboard/components/holiday-calendar-panel";
 import { ClientsPanel } from "@/features/dashboard/components/clients-panel";
 import { EarnMorePanel } from "@/features/dashboard/components/earn-more-panel";
+import { FinancePanel } from "@/features/finance/components/finance-panel";
+import { ClientAccountsPanel } from "@/features/clients/components/client-accounts-panel";
+import { getClientAccountsData, getFinancePageData } from "@/features/finance/page-data";
 import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
 import {
   getAnnouncementsPageData,
@@ -120,7 +123,17 @@ export async function renderLeadershipDashboardPage(page: DashboardPageKey, sess
       return <HolidayCalendarPanel holidays={await getHolidayCalendarData()} />;
     }
     case "clients": {
-      return <ClientsPanel {...await getClientsPageData(session)} />;
+      const [accounts, linked] = await Promise.all([getClientAccountsData(), getClientsPageData(session)]);
+      return (
+        <>
+          <ClientAccountsPanel accounts={accounts} />
+          <ClientsPanel {...linked} />
+        </>
+      );
+    }
+    case "finance": {
+      if (session.user.role !== "SUPER_ADMIN") notFound();
+      return <FinancePanel {...await getFinancePageData()} />;
     }
     case "settings": {
       const data = await getSettingsPageData(session);

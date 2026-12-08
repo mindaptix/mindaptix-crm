@@ -18,6 +18,7 @@ export type DashboardNavKey =
   | "earn-more"
   | "expenses"
   | "payments"
+  | "finance"
   | "assets"
   | "regularize"
   | "documents"
@@ -56,6 +57,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
   { key: "earn-more", label: "Earn More", href: "/dashboard/earn-more", allowedRoles: ["SUPER_ADMIN", "EMPLOYEE"] },
   { key: "expenses", label: "Expenses", href: "/dashboard/expenses", allowedRoles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"] },
   { key: "payments", label: "Payments", href: "/dashboard/payments", allowedRoles: ["SUPER_ADMIN", "MANAGER"] },
+  { key: "finance", label: "Profit & Loss", href: "/dashboard/finance", allowedRoles: ["SUPER_ADMIN"] },
   { key: "assets", label: "Assets", href: "/dashboard/assets", allowedRoles: ["SUPER_ADMIN", "MANAGER", "SALES"] },
   { key: "regularize", label: "Regularize", href: "/dashboard/regularize", allowedRoles: ["SUPER_ADMIN", "EMPLOYEE"] },
   { key: "documents", label: "My Documents", href: "/dashboard/documents", allowedRoles: ["EMPLOYEE", "SALES"] },
