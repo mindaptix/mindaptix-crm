@@ -17,7 +17,7 @@ function canReadOtherUsersTasks(role: string) {
 }
 
 export async function GET(request: Request) {
-  const session = await requireSession();
+  const session = await requireSession({ allowApiToken: true });
   await connectDb();
 
   const url = new URL(request.url);
@@ -75,7 +75,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await requireSession();
+  const session = await requireSession({ allowApiToken: true });
   if (!["EMPLOYEE", "MANAGER", "SUPER_ADMIN"].includes(session.user.role)) {
     return jsonError(403, { error: "Forbidden." });
   }

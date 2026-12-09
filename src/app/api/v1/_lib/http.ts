@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentSession, type AuthenticatedSession } from "@/features/auth/lib/auth-session";
+import { getApiTokenSession } from "@/features/auth/lib/api-token";
 
 export type ApiErrorBody = { error: string; code?: string; details?: unknown };
 
@@ -11,8 +12,9 @@ export function jsonError(status: number, body: ApiErrorBody, init?: ResponseIni
   return NextResponse.json(body, { status, ...init, headers: { "Cache-Control": "private, no-store", ...(init?.headers ?? {}) } });
 }
 
-export async function requireSession(): Promise<AuthenticatedSession> {
-  const session = await getCurrentSession();
+export async function requireSession(options?: { allowApiToken?: boolean }): Promise<AuthenticatedSession> {
+  let session = await getCurrentSession();
+  if (!session && options?.allowApiToken) session = await getApiTokenSession();
   if (!session) {
     throw Object.assign(new Error("Unauthorized"), { status: 401, code: "UNAUTHORIZED" as const });
   }
