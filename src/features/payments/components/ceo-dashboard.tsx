@@ -81,7 +81,7 @@ export function CeoDashboard({ entries, skydo, payments, projects, activeClients
   const revenueByClient = entries.filter((e) => e.active && e.kind === "REVENUE" && monthlyInr(e) > 0).map((e) => ({ name: e.name, value: monthlyInr(e), category: e.category })).sort((a, b) => b.value - a.value);
 
   return (
-    <div className="space-y-4 px-3 pt-4 sm:px-7">
+    <div className="space-y-4 px-3 pb-6 pt-4 sm:px-7">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-indigo-600">CEO dashboard</p>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Company money at a glance</h2>
@@ -102,7 +102,7 @@ export function CeoDashboard({ entries, skydo, payments, projects, activeClients
         <Kpi label="Net profit / month" tone={s.net >= 0 ? "good" : "bad"} value={inr(s.net)} sub={`${margin.toFixed(0)}% margin · bina temporary ${short(s.netRecurringOnly)}`} />
         <Kpi label="Received this month" value={inr(thisMonth)} sub={mom === null ? "Pichhle mahine kuch nahi aaya" : `${mom >= 0 ? "▲" : "▼"} ${Math.abs(mom).toFixed(0)}% vs ${monthly.at(-2)?.label}`} tone={mom === null ? undefined : mom >= 0 ? "good" : "bad"} />
         <Kpi label="To collect" value={`${pendingRows.some((r) => r.estimate) ? "≈ " : ""}${inr(pendingTotal + s.oneTimePending)}`} sub={`${pendingRows.length} invoices + one-time ${short(s.oneTimePending)}`} tone={overdue.length ? "bad" : undefined} />
-        <Kpi label="Active clients" value={String(activeClients)} sub={`${revenueByClient.length} paying in P&L`} />
+        <Kpi label="Active clients" value={String(activeClients)} sub={`${revenueByClient.filter((r) => r.category !== "PROSPECT").length} paying in P&L`} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-5">
