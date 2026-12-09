@@ -1,5 +1,6 @@
 import "server-only";
 import { taskDeadline, isTaskFinished } from "@/features/tasks/deadline";
+import { matchTaskToProject } from "@/features/tasks/project-match";
 import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
 import { AttendanceModel } from "@/database/mongodb/models/attendance";
 import { DailyUpdateModel } from "@/database/mongodb/models/daily-update";
@@ -28,11 +29,12 @@ export async function getEmployeeDashboardOverviewData(session: AuthenticatedSes
   monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1);
   monthEnd.setUTCDate(0);
   const monthEndKey = monthEnd.toISOString().slice(0, 10);
-  const [attendanceRow, pendingLeaves, openTasks, projectCount, dsrCount, taskRows, monthlyAttendance, monthlyDsrCount, monthlyHolidays] = await Promise.all([
+  const [attendanceRow, pendingLeaves, openTasks, projectRows, dsrCount, taskRows, monthlyAttendance, monthlyDsrCount, monthlyHolidays] = await Promise.all([
     AttendanceModel.findOne({ userId: session.user.id, dateKey: today }).lean(),
     LeaveRequestModel.countDocuments({ userId: session.user.id, status: "PENDING" }),
     TaskModel.countDocuments({ assignedUserId: session.user.id, status: { $nin: ["COMPLETED", "CLOSED"] } }),
-    ProjectModel.countDocuments({ assignedUserIds: session.user.id }),
+    // Only this employee's own projects, and never budget or payment fields.
+    ProjectModel.find({ assignedUserIds: session.user.id, archivedAt: null }, { name: 1, clientName: 1, status: 1, priority: 1, dueDate: 1 }).sort({ dueDate: 1, name: 1 }).lean(),
     DailyUpdateModel.countDocuments({ userId: session.user.id, workDate: today }),
     TaskModel.find({ assignedUserId: session.user.id }, { title: 1, description: 1, dueDate: 1, deadlineAt: 1, status: 1, priority: 1, assignedByUserId: 1 }).sort({ dueDate: 1, deadlineAt: 1 }).lean(),
     AttendanceModel.find({ userId: session.user.id, dateKey: { $gte: monthStart, $lte: today } }, { dateKey: 1 }).lean(),
@@ -49,15 +51,33 @@ export async function getEmployeeDashboardOverviewData(session: AuthenticatedSes
     ? await UserModel.find({ _id: { $in: creatorIds } }, { fullName: 1 }).lean()
     : [];
   const creatorNameById = new Map(taskCreators.map((user) => [user._id.toString(), user.fullName]));
+  const projectCount = projectRows.length;
+  const myProjects = projectRows.map((project) => ({
+    id: project._id.toString(),
+    name: project.name,
+    clientName: String((project as { clientName?: string }).clientName ?? ""),
+    status: String(project.status ?? "PLANNING"),
+    priority: String(project.priority ?? "MEDIUM"),
+    dueDate: String(project.dueDate ?? ""),
+    openTaskCount: 0,
+  }));
+  const openTaskRows = taskRows.filter((task) => !isTaskFinished(task.status));
+  const projectByTaskId = new Map(openTaskRows.map((task) => [task._id.toString(), matchTaskToProject(task, myProjects)]));
+  for (const project of projectByTaskId.values()) if (project) project.openTaskCount += 1;
 
   return {
     title: "My Workspace",
-    assignedTasks: taskRows.filter((task) => !isTaskFinished(task.status)).map((task) => ({
-      id: task._id.toString(), title: task.title, description: task.description,
-      priority: task.priority, status: task.status, deadlineAt: taskDeadline(task)?.toISOString() ?? "",
-      assignedByName: creatorNameById.get(task.assignedByUserId) ?? "Unknown",
-      assignedBySelf: task.assignedByUserId === session.user.id,
-    })).sort((a, b) => a.deadlineAt.localeCompare(b.deadlineAt)),
+    assignedTasks: openTaskRows.map((task) => {
+      const project = projectByTaskId.get(task._id.toString());
+      return {
+        id: task._id.toString(), title: task.title, description: task.description,
+        priority: task.priority, status: task.status, deadlineAt: taskDeadline(task)?.toISOString() ?? "",
+        assignedByName: creatorNameById.get(task.assignedByUserId) ?? "Unknown",
+        assignedBySelf: task.assignedByUserId === session.user.id,
+        projectName: project?.name, clientName: project?.clientName || undefined,
+      };
+    }).sort((a, b) => a.deadlineAt.localeCompare(b.deadlineAt)),
+    myProjects,
     description: "Quick access to attendance, tasks, DSR, and leave without duplicate widgets.",
     monthlyInsights: [
       { label: "Working days", value: String(workdaysThisMonth), detail: `${workdaysSoFar} working days completed so far this month.` },

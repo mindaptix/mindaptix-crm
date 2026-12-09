@@ -2,42 +2,36 @@
 
 import { DashboardTasks } from "@/features/tasks/components/dashboard-tasks";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AssignmentAlertBanner } from "@/features/dashboard/components/assignment-alert-banner";
-import type { DashboardOverviewData, SummaryCard } from "@/features/dashboard/types";
+import type { DashboardOverviewData, EmployeeProjectCard, SummaryCard } from "@/features/dashboard/types";
 
 type EmployeeDashboardOverviewProps = {
   overview: DashboardOverviewData;
   roleBadge?: string;
+  userName?: string;
+  planner?: ReactNode;
+  /** Before check-in the work plan is a blocker, so it goes above everything else. */
+  plannerFirst?: boolean;
 };
 
 const MAIN_LINKS = [
   { id: "attendance", label: "Attendance", href: "/dashboard/attendance", helper: "Check in / out", icon: <AttendanceIcon /> },
-  { id: "tasks", label: "Tasks", href: "/dashboard/tasks", helper: "Assigned work", icon: <TasksIcon /> },
-  { id: "dsr", label: "DSR", href: "/dashboard/dsr", helper: "Daily report", icon: <DsrIcon /> },
-  { id: "leave", label: "Leaves", href: "/dashboard/leaves", helper: "Requests", icon: <LeavesIcon /> },
+  { id: "tasks", label: "Task board", href: "/dashboard/tasks", helper: "All my tasks", icon: <TasksIcon /> },
+  { id: "dsr", label: "Submit DSR", href: "/dashboard/dsr", helper: "Daily report", icon: <DsrIcon /> },
+  { id: "leave", label: "Leaves", href: "/dashboard/leaves", helper: "Apply or track", icon: <LeavesIcon /> },
 ] as const;
 
-const CARD_TONES = [
-  "border-slate-200 bg-white text-slate-600",
-  "border-slate-200 bg-white text-slate-600",
-  "border-slate-200 bg-white text-slate-600",
-  "border-slate-200 bg-white text-slate-600",
-  "border-slate-200 bg-white text-slate-600",
-] as const;
-
-export function EmployeeDashboardOverview({ overview, roleBadge }: EmployeeDashboardOverviewProps) {
+export function EmployeeDashboardOverview({ overview, roleBadge, userName, planner, plannerFirst = false }: EmployeeDashboardOverviewProps) {
   const [isPriorityAlertOpen, setIsPriorityAlertOpen] = useState(Boolean(overview.priorityAlert));
   const [isAssignmentBannerOpen, setIsAssignmentBannerOpen] = useState(Boolean(overview.unreadAssignments?.length));
+  const cardByLabel = new Map(overview.cards.map((card) => [card.label, card]));
+  const attendance = cardByLabel.get("Attendance")?.value ?? "Not Marked";
+  const dsrToday = cardByLabel.get("DSR Today")?.value ?? "Pending";
+  const pendingLeaves = cardByLabel.get("Pending Leaves")?.value ?? "0";
 
-  const topCards = overview.cards.slice(0, 5);
   return (
-    <div className="space-y-4 px-3 pb-6 pt-1 font-sans [color-scheme:light] [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans sm:px-6 lg:px-7">
-      <DashboardTasks tasks={overview.assignedTasks ?? []} />
-      {isAssignmentBannerOpen && overview.unreadAssignments && overview.unreadAssignments.length > 0 && (
-        <AssignmentAlertBanner assignments={overview.unreadAssignments} onDismiss={() => setIsAssignmentBannerOpen(false)} />
-      )}
-
+    <div className="space-y-5 px-3 pb-8 pt-1 font-sans [color-scheme:light] [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans sm:px-6 lg:px-7">
       {overview.priorityAlert && isPriorityAlertOpen && (
         <PriorityAlert
           actionLabel={overview.priorityAlert.actionLabel}
@@ -47,59 +41,134 @@ export function EmployeeDashboardOverview({ overview, roleBadge }: EmployeeDashb
           title={overview.priorityAlert.title}
         />
       )}
+      {isAssignmentBannerOpen && overview.unreadAssignments && overview.unreadAssignments.length > 0 && (
+        <AssignmentAlertBanner assignments={overview.unreadAssignments} onDismiss={() => setIsAssignmentBannerOpen(false)} />
+      )}
+
+      {plannerFirst && planner}
+
+      <DashboardTasks tasks={overview.assignedTasks ?? []} userName={userName} />
+
+      <div className="grid min-w-0 gap-5 xl:grid-cols-3">
+        <MyProjects projects={overview.myProjects ?? []} />
+
+        <div className="space-y-5">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-slate-900">Today&apos;s checklist</h2>
+              {roleBadge && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">{roleBadge}</span>}
+            </div>
+            <ul className="divide-y divide-slate-100">
+              <ChecklistRow done={attendance !== "Not Marked" && attendance !== "Absent"} label="Attendance" value={attendance} href="/dashboard/attendance" />
+              <ChecklistRow done={dsrToday === "Submitted"} label="Daily report (DSR)" value={dsrToday} href="/dashboard/dsr" />
+              <ChecklistRow done={pendingLeaves === "0"} label="Leave requests" value={pendingLeaves === "0" ? "None pending" : `${pendingLeaves} awaiting review`} href="/dashboard/leaves" neutral />
+            </ul>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="mb-3 text-base font-semibold text-slate-900">Quick links</h2>
+            <div className="grid grid-cols-2 gap-2.5">
+              {MAIN_LINKS.map((link) => (
+                <Link key={link.id} href={link.href} className="flex items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 transition hover:border-violet-300 hover:bg-violet-50/50">
+                  <span className="text-violet-600">{link.icon}</span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{link.label}</span><span className="block truncate text-xs text-slate-500">{link.helper}</span></span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {!plannerFirst && planner}
 
       {overview.monthlyInsights?.length ? (
-        <section className="overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-[0_12px_30px_rgba(14,116,144,0.06)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 bg-gradient-to-r from-sky-50 via-indigo-50 to-violet-50 px-5 py-4">
-            <div><p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-sky-700">My monthly progress</p><h2 className="mt-1 text-lg font-semibold text-slate-900">Attendance & DSR consistency</h2></div>
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-sky-100">Month to date</span>
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div><p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-violet-600">My monthly progress</p><h2 className="mt-1 text-base font-semibold text-slate-900">Attendance &amp; DSR consistency</h2></div>
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Month to date</span>
           </div>
-          <div className="grid gap-px bg-sky-100 sm:grid-cols-3">
+          <div className="grid gap-px bg-slate-100 sm:grid-cols-3">
             {overview.monthlyInsights.map((card, index) => <MonthlyInsightCard card={card} index={index} key={card.label} />)}
           </div>
         </section>
       ) : null}
-
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-800">Workspace shortcuts</h2>
-          <span className="text-xs text-slate-500">{roleBadge}</span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {MAIN_LINKS.map((link) => (
-            <Link key={link.id} href={link.href} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 hover:border-violet-200 hover:bg-violet-50/50">
-              <span className="text-violet-600">{link.icon}</span>
-              <span><span className="block text-sm font-medium text-slate-800">{link.label}</span><span className="text-xs text-slate-500">{link.helper}</span></span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {topCards.map((card, index) => (
-          <CompactCard card={card} index={index} key={card.label} />
-        ))}
-      </section>
-
-
     </div>
   );
 }
 
-function MonthlyInsightCard({ card, index }: { card: SummaryCard; index: number }) {
-  const tones = ["bg-sky-50/80", "bg-emerald-50/80", "bg-violet-50/80"];
-  const values = ["text-sky-700", "text-emerald-700", "text-violet-700"];
-  return <article className={`p-5 ${tones[index % tones.length]}`}><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{card.label}</p><p className={`mt-2 text-3xl font-semibold tracking-tight ${values[index % values.length]}`}>{card.value}</p><p className="mt-2 text-xs leading-5 text-slate-600">{card.detail}</p></article>;
+const PROJECT_STATUS_TONES: Record<string, string> = {
+  PLANNING: "bg-slate-100 text-slate-700 ring-slate-200",
+  IN_PROGRESS: "bg-sky-50 text-sky-700 ring-sky-200",
+  ON_HOLD: "bg-amber-50 text-amber-800 ring-amber-200",
+  COMPLETED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+};
+
+function formatStatus(value: string) {
+  return value.replaceAll("_", " ").toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
 }
 
-function CompactCard({ card, index }: { card: SummaryCard; index: number }) {
+function formatShortDate(dateKey: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return "";
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${dateKey}T00:00:00Z`));
+}
+
+function MyProjects({ projects }: { projects: EmployeeProjectCard[] }) {
   return (
-    <article className={`min-w-0 rounded-xl border p-4 shadow-[0_8px_25px_rgba(15,23,42,0.04)] ${CARD_TONES[index % CARD_TONES.length]}`}>
-      <p className="truncate text-[0.63rem] font-semibold uppercase tracking-[0.16em] opacity-80">{card.label}</p>
-      <p className="mt-2 truncate text-2xl font-semibold tracking-tight text-slate-950">{card.value}</p>
-      <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{card.detail}</p>
-    </article>
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 xl:col-span-2">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">My projects</h2>
+          <p className="mt-0.5 text-xs text-slate-500">Clients and projects you are assigned to</p>
+        </div>
+        <Link href="/dashboard/projects" className="text-xs font-semibold text-violet-700 hover:text-violet-900">View all</Link>
+      </div>
+      {projects.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">You are not assigned to any project yet.</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {projects.slice(0, 6).map((project) => {
+            const due = formatShortDate(project.dueDate);
+            return (
+              <Link key={project.id} href="/dashboard/projects" className="group flex min-w-0 flex-col rounded-xl border border-slate-200 p-4 transition hover:border-violet-300 hover:shadow-[0_6px_18px_rgba(76,29,149,0.08)]">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{project.clientName || "Internal"}</p>
+                    <p className="mt-1 truncate text-sm font-semibold text-slate-900 group-hover:text-violet-700">{project.name}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold ring-1 ring-inset ${PROJECT_STATUS_TONES[project.status] ?? PROJECT_STATUS_TONES.PLANNING}`}>{formatStatus(project.status)}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  {project.openTaskCount > 0 && <span className="font-medium text-slate-700">{project.openTaskCount} open task{project.openTaskCount === 1 ? "" : "s"}</span>}
+                  {due && <span>Due {due}</span>}
+                  {project.priority === "HIGH" && <span className="font-semibold text-rose-600">High priority</span>}
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      {projects.length > 6 && <p className="mt-3 text-xs text-slate-500">+{projects.length - 6} more on the projects page.</p>}
+    </section>
   );
+}
+
+function ChecklistRow({ done, label, value, href, neutral = false }: { done: boolean; label: string; value: string; href: string; neutral?: boolean }) {
+  return (
+    <li>
+      <Link href={href} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-violet-700">
+        <span className="flex items-center gap-2.5">
+          <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[0.7rem] font-bold ${done ? "bg-emerald-100 text-emerald-700" : neutral ? "bg-slate-100 text-slate-500" : "bg-amber-100 text-amber-700"}`} aria-hidden="true">{done ? "✓" : "!"}</span>
+          <span className="font-medium text-slate-800">{label}</span>
+        </span>
+        <span className={`text-xs font-semibold ${done ? "text-emerald-700" : neutral ? "text-slate-500" : "text-amber-700"}`}>{value}</span>
+      </Link>
+    </li>
+  );
+}
+
+function MonthlyInsightCard({ card, index }: { card: SummaryCard; index: number }) {
+  const values = ["text-sky-700", "text-emerald-700", "text-violet-700"];
+  return <article className="bg-white p-5"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{card.label}</p><p className={`mt-2 text-3xl font-semibold tracking-tight ${values[index % values.length]}`}>{card.value}</p><p className="mt-2 text-xs leading-5 text-slate-600">{card.detail}</p></article>;
 }
 
 function PriorityAlert({ actionLabel, actionUrl, detail, onClose, title }: { actionLabel: string; actionUrl: string; detail: string; onClose: () => void; title: string }) {

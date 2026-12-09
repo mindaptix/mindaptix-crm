@@ -53,6 +53,9 @@ export type DashboardTask = {
   deadlineAt: string;
   assignedByName?: string;
   assignedBySelf?: boolean;
+  /** Best-effort project/client the task belongs to (tasks have no project field yet). */
+  projectName?: string;
+  clientName?: string;
 };
 
 /** Mutually exclusive deadline groups, using the workspace's India calendar. */

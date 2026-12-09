@@ -23,5 +23,13 @@ export default async function DashboardPage() {
   const overview = await getEmployeeDashboardOverview(session);
   if (session.user.role === "SALES") return <AdminDashboardOverview {...overview} />;
   const plan = await getDailyPlan(session.user.id, formatIndiaDateKey(new Date()));
-  return <><div className="px-3 pb-4 sm:px-7"><DailyPlanner plan={plan} /></div><EmployeeDashboardOverview overview={overview} roleBadge={getDisplayRoleLabel(session.user.role)} /></>;
+  return (
+    <EmployeeDashboardOverview
+      overview={overview}
+      planner={<DailyPlanner plan={plan} />}
+      plannerFirst={!plan.ready}
+      roleBadge={getDisplayRoleLabel(session.user.role)}
+      userName={session.user.fullName}
+    />
+  );
 }

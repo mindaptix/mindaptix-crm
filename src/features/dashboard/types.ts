@@ -101,8 +101,19 @@ export type DashboardDateFilter =
 
 // ─── Dashboard Overview ──────────────────────────────────────────────────────
 
+export type EmployeeProjectCard = {
+  id: string;
+  name: string;
+  clientName: string;
+  status: string;
+  priority: string;
+  dueDate: string;
+  openTaskCount: number;
+};
+
 export type DashboardOverviewData = {
   assignedTasks?: DashboardTask[];
+  myProjects?: EmployeeProjectCard[];
   monthlyInsights?: SummaryCard[];
   title: string;
   description: string;
