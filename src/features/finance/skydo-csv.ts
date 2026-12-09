@@ -10,7 +10,8 @@ export type ParsedSkydoInvoice = {
   invoiceDate: string;
   dueDate: string;
   paidDate: string;
-  inrReceived: number;
+  /** INR that reached the bank after Skydo fee + GST. Undefined when the CSV has no such column. */
+  inrReceived?: number;
 };
 
 const MONTHS: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
@@ -53,8 +54,8 @@ export function parseSkydoCsv(text: string): ParsedSkydoInvoice[] {
     outstanding: find("outstanding", "amount due", "balance"),
     invoiceDate: find("invoice date", "issue date", "created"),
     dueDate: find("due date"),
-    paidDate: find("paid on", "payment date", "paid date", "settled"),
-    inr: find("inr received", "settled amount", "amount received (inr)", "inr amount"),
+    paidDate: find("paid on", "payment date", "paid date", "settled on", "settlement date"),
+    inr: find("inr received", "settled amount", "amount received (inr)", "inr amount", "you'll receive"),
   };
   if (c.no < 0) throw new Error("Skydo CSV mein 'Invoice No' column nahi mila.");
   const get = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
@@ -75,7 +76,7 @@ export function parseSkydoCsv(text: string): ParsedSkydoInvoice[] {
       invoiceDate: normalizeDate(get(r, c.invoiceDate)),
       dueDate: normalizeDate(get(r, c.dueDate)),
       paidDate: normalizeDate(get(r, c.paidDate)),
-      inrReceived: parseMoney(get(r, c.inr)).value,
+      ...(c.inr >= 0 ? { inrReceived: parseMoney(get(r, c.inr)).value } : {}),
     });
   }
   return out;
