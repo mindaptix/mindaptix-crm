@@ -112,9 +112,10 @@ export async function renderLeadershipDashboardPage(page: DashboardPageKey, sess
     }
     case "payments": {
       if (session.user.role !== "SUPER_ADMIN") notFound();
-      const [payments, finance] = await Promise.all([getPaymentsPageData(session), getFinancePageData(session)]);
+      const [payments, finance, clientAccounts] = await Promise.all([getPaymentsPageData(session), getFinancePageData(session), getClientAccountsData(session)]);
       const projects = payments.projectSuggestions.map((p) => ({ id: p.id, name: p.projectName }));
-      return <PaymentsWorkspace finance={{ ...finance, projects }} initialView="pnl" payments={payments} />;
+      const activeClients = clientAccounts.filter((c) => c.status === "ACTIVE" || c.status === "RECENT").length;
+      return <PaymentsWorkspace activeClients={activeClients} finance={{ ...finance, projects }} initialView="dashboard" payments={payments} />;
     }
     case "announcements": {
       const data = await getAnnouncementsPageData(session);

@@ -5,7 +5,7 @@ import { inrRates } from "@/features/finance/components/skydo-section";
 import type { SkydoInvoiceView } from "@/features/finance/page-data";
 import type { ClientPaymentEntry } from "@/features/payments/types";
 
-type Row = {
+export type PaymentRow = {
   key: string;
   date: string; // YYYY-MM-DD: paid date for money received, due date for money pending
   client: string;
@@ -18,19 +18,11 @@ type Row = {
   overdue: boolean;
 };
 
-const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
-const monthLabel = (ym: string) => {
-  const [y, m] = ym.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleString("en-IN", { month: "short", year: "numeric" });
-};
-
-/** One INR ledger of every client payment (Skydo + manual records), filterable by month or date range. */
-export function PaymentLedger({ skydo, payments, projects }: { skydo: SkydoInvoiceView[]; payments: ClientPaymentEntry[]; projects: { id: string; name: string }[] }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const rows = useMemo(() => {
+/** Every client payment as INR rows: received on its paid date, pending on its due date. */
+export function buildPaymentRows(skydo: SkydoInvoiceView[], payments: ClientPaymentEntry[], projects: { id: string; name: string }[], today: string): PaymentRow[] {
     const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "";
     const rate = inrRates(skydo);
-    const out: Row[] = [];
+    const out: PaymentRow[] = [];
     for (const i of skydo) {
       const base = { client: i.clientName, project: projectName(i.projectId), ref: i.invoiceNo, source: "Skydo" as const };
       const got = i.inrReceived > 0 ? i.inrReceived : i.currency === "INR" ? i.amount - i.outstanding : 0;
@@ -47,7 +39,18 @@ export function PaymentLedger({ skydo, payments, projects }: { skydo: SkydoInvoi
       if (p.balanceDue > 0) out.push({ ...base, key: `mp-${p.id}`, date: p.dueDate.slice(0, 10), kind: "PENDING", amountInr: p.balanceDue, estimate: false, overdue: Boolean(p.dueDate && p.dueDate.slice(0, 10) < today) });
     }
     return out.filter((r) => r.date).sort((a, b) => b.date.localeCompare(a.date));
-  }, [skydo, payments, projects, today]);
+}
+
+const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
+const monthLabel = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleString("en-IN", { month: "short", year: "numeric" });
+};
+
+/** One INR ledger of every client payment (Skydo + manual records), filterable by month or date range. */
+export function PaymentLedger({ skydo, payments, projects }: { skydo: SkydoInvoiceView[]; payments: ClientPaymentEntry[]; projects: { id: string; name: string }[] }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = useMemo(() => buildPaymentRows(skydo, payments, projects, today), [skydo, payments, projects, today]);
 
   const months = useMemo(() => [...new Set(rows.map((r) => r.date.slice(0, 7)))].sort().reverse(), [rows]);
   const clients = useMemo(() => [...new Set(rows.map((r) => r.client))].sort(), [rows]);
@@ -55,7 +58,7 @@ export function PaymentLedger({ skydo, payments, projects }: { skydo: SkydoInvoi
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [client, setClient] = useState("");
-  const [kind, setKind] = useState<"" | Row["kind"]>("");
+  const [kind, setKind] = useState<"" | PaymentRow["kind"]>("");
 
   const shown = rows.filter((r) =>
     (!month || r.date.startsWith(month)) && (!from || r.date >= from) && (!to || r.date <= to) && (!client || r.client === client) && (!kind || r.kind === kind));
@@ -96,7 +99,7 @@ export function PaymentLedger({ skydo, payments, projects }: { skydo: SkydoInvoi
           </select>
         </label>
         <label className="text-xs font-medium text-slate-700">Type
-          <select className={field} onChange={(e) => setKind(e.target.value as "" | Row["kind"])} value={kind}>
+          <select className={field} onChange={(e) => setKind(e.target.value as "" | PaymentRow["kind"])} value={kind}>
             <option value="">Received + pending</option>
             <option value="RECEIVED">Sirf received</option>
             <option value="PENDING">Sirf pending</option>
