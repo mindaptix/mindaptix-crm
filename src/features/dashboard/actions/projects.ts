@@ -96,8 +96,8 @@ export async function createManagedProject(
     techStack,
     assignedUserIds: assignedEmployeeIds,
     createdByUserId: session.user.id,
-    clientName,
-    clientBudget,
+    // Client details are Super Admin only.
+    ...(session.user.role === "SUPER_ADMIN" ? { clientName, clientBudget } : {}),
   });
 
   if (assignedEmployeeIds.length) {
@@ -206,8 +206,8 @@ export async function updateManagedProject(
     dueDate: dueDate ? new Date(dueDate) : null,
     techStack,
     assignedUserIds: nextAssignments,
-    clientName,
-    clientBudget,
+    // Client details are Super Admin only; other roles never see or overwrite them.
+    ...(session.user.role === "SUPER_ADMIN" ? { clientName, clientBudget } : {}),
   });
 
   if (removedAssignments.length) {

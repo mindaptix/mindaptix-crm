@@ -4,8 +4,14 @@ import { FinanceEntryModel } from "@/database/mongodb/models/finance/finance-ent
 import { ClientAccountModel } from "@/database/mongodb/models/sales/client-account";
 import type { FinanceEntryView } from "@/features/finance/calc";
 import type { ClientAccountView } from "@/features/clients/types";
+import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
 
-export async function getFinancePageData(): Promise<{ entries: FinanceEntryView[] }> {
+function assertSuperAdmin(session: AuthenticatedSession) {
+  if (session.user.role !== "SUPER_ADMIN") throw Object.assign(new Error("Super Admin only."), { status: 403 });
+}
+
+export async function getFinancePageData(session: AuthenticatedSession): Promise<{ entries: FinanceEntryView[] }> {
+  assertSuperAdmin(session);
   await connectDb();
   const docs = await FinanceEntryModel.find({}).sort({ kind: -1, category: 1, name: 1 }).lean();
   return {
@@ -28,7 +34,8 @@ export async function getFinancePageData(): Promise<{ entries: FinanceEntryView[
   };
 }
 
-export async function getClientAccountsData(): Promise<ClientAccountView[]> {
+export async function getClientAccountsData(session: AuthenticatedSession): Promise<ClientAccountView[]> {
+  assertSuperAdmin(session);
   await connectDb();
   const docs = await ClientAccountModel.find({}).sort({ lastActivity: -1, companyName: 1 }).lean();
   return docs.map((d) => ({

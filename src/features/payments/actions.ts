@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentSession } from "@/features/auth/lib/auth-session";
-import { assertAdminOrManager } from "@/features/auth/lib/user-admin";
+import { assertSuperAdmin } from "@/features/auth/lib/user-admin";
 import connectDb from "@/database/mongodb/connect";
 import {
   SALES_PAYMENT_STATUSES,
@@ -34,7 +34,7 @@ export async function createClientPayment(
   const session = await getCurrentSession();
 
   try {
-    assertAdminOrManager(session);
+    assertSuperAdmin(session);
   } catch {
     return { error: "Only admin or manager can create payment records." };
   }
@@ -153,7 +153,7 @@ export async function updateClientPayment(
   const session = await getCurrentSession();
 
   try {
-    assertAdminOrManager(session);
+    assertSuperAdmin(session);
   } catch {
     return { error: "Only admin or manager can update payment records." };
   }
@@ -252,7 +252,7 @@ export async function deleteClientPayment(formData: FormData) {
   const session = await getCurrentSession();
 
   try {
-    assertAdminOrManager(session);
+    assertSuperAdmin(session);
   } catch {
     throw new Error("Only admin can delete payment records.");
   }
@@ -286,7 +286,7 @@ export async function markPaymentReceived(
   const session = await getCurrentSession();
 
   try {
-    assertAdminOrManager(session);
+    assertSuperAdmin(session);
   } catch {
     return { error: "Only admin or manager can update payment records." };
   }
@@ -340,7 +340,7 @@ export async function addPaymentInstallment(
   const session = await getCurrentSession();
 
   try {
-    assertAdminOrManager(session);
+    assertSuperAdmin(session);
   } catch {
     return { error: "Only admin or manager can record payments." };
   }

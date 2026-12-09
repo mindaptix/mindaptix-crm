@@ -10,10 +10,10 @@ import type { ClientPaymentEntry, PaymentsPageData } from "../types";
 import { linkLegacyPayments } from "./project-mapping";
 
 export async function getPaymentsPageData(session: AuthenticatedSession): Promise<PaymentsPageData> {
-  const canManage = session.user.role === "SUPER_ADMIN" || session.user.role === "MANAGER";
+  const canManage = session.user.role === "SUPER_ADMIN";
 
   await connectDb();
-  if (!canManage) throw new Error("Payment access requires admin permissions.");
+  if (!canManage) throw new Error("Payment access requires Super Admin permissions.");
   await linkLegacyPayments();
 
   const today = formatIndiaDateKey();

@@ -123,7 +123,8 @@ export async function renderLeadershipDashboardPage(page: DashboardPageKey, sess
       return <HolidayCalendarPanel holidays={await getHolidayCalendarData()} />;
     }
     case "clients": {
-      const [accounts, linked] = await Promise.all([getClientAccountsData(), getClientsPageData(session)]);
+      if (session.user.role !== "SUPER_ADMIN") notFound();
+      const [accounts, linked] = await Promise.all([getClientAccountsData(session), getClientsPageData(session)]);
       return (
         <>
           <ClientAccountsPanel accounts={accounts} />
@@ -133,7 +134,7 @@ export async function renderLeadershipDashboardPage(page: DashboardPageKey, sess
     }
     case "finance": {
       if (session.user.role !== "SUPER_ADMIN") notFound();
-      return <FinancePanel {...await getFinancePageData()} />;
+      return <FinancePanel {...await getFinancePageData(session)} />;
     }
     case "settings": {
       const data = await getSettingsPageData(session);

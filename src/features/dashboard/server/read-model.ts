@@ -702,8 +702,8 @@ export async function getEmployeesPageData(session?: AuthenticatedSession): Prom
       createdByUserId: project.createdByUserId ?? "",
       closedByEmployeeId: (project as { closedByEmployeeId?: string }).closedByEmployeeId ?? "",
       closedByEmployeeAt: formatDate((project as { closedByEmployeeAt?: Date | null }).closedByEmployeeAt ?? null),
-      clientName: String((project as { clientName?: string }).clientName ?? ""),
-      clientBudget: Number((project as { clientBudget?: number }).clientBudget ?? 0),
+      clientName: session?.user.role === "SUPER_ADMIN" ? String((project as { clientName?: string }).clientName ?? "") : "",
+      clientBudget: session?.user.role === "SUPER_ADMIN" ? Number((project as { clientBudget?: number }).clientBudget ?? 0) : 0,
     })),
     salesLeadRows,
     salesWorkspace,
@@ -777,8 +777,8 @@ export async function getProjectsPageData(session: AuthenticatedSession): Promis
       createdByUserId: project.createdByUserId ?? "",
       closedByEmployeeId: project.closedByEmployeeId ?? "",
       closedByEmployeeAt: formatDate(project.closedByEmployeeAt ?? null),
-      clientName: String((project as { clientName?: string }).clientName ?? ""),
-      clientBudget: Number((project as { clientBudget?: number }).clientBudget ?? 0),
+      clientName: session.user.role === "SUPER_ADMIN" ? String((project as { clientName?: string }).clientName ?? "") : "",
+      clientBudget: session.user.role === "SUPER_ADMIN" ? Number((project as { clientBudget?: number }).clientBudget ?? 0) : 0,
       repositoryUrls: project.repositoryUrls ?? [],
     })),
     archivedProjects: archivedProjects.map((project) => ({
@@ -787,7 +787,7 @@ export async function getProjectsPageData(session: AuthenticatedSession): Promis
       assignedUserNames: (project.assignedUserIds ?? []).map((userId) => employeeMap.get(userId)?.fullName ?? "Assigned employee"),
       assignedUserPhotoUrls: (project.assignedUserIds ?? []).map((userId) => readString(toRecord(employeeMap.get(userId)).profilePhotoUrl) ?? ""),
       createdByUserId: project.createdByUserId ?? "", closedByEmployeeId: project.closedByEmployeeId ?? "", closedByEmployeeAt: formatDate(project.closedByEmployeeAt ?? null),
-      clientName: String((project as { clientName?: string }).clientName ?? ""), clientBudget: Number((project as { clientBudget?: number }).clientBudget ?? 0),
+      clientName: session.user.role === "SUPER_ADMIN" ? String((project as { clientName?: string }).clientName ?? "") : "", clientBudget: session.user.role === "SUPER_ADMIN" ? Number((project as { clientBudget?: number }).clientBudget ?? 0) : 0,
       repositoryUrls: project.repositoryUrls ?? [],
     })),
     canArchive: session.user.role === "SUPER_ADMIN",
@@ -2125,7 +2125,8 @@ export async function getEmployeeDetailData(
 ): Promise<EmployeeDetailData> {
   await connectDb();
 
-  const canViewSensitive = session.user.role === "SUPER_ADMIN" || session.user.role === "MANAGER";
+  // Salary, payslips and payment data: Super Admin only.
+  const canViewSensitive = session.user.role === "SUPER_ADMIN";
   if (canViewSensitive) await linkLegacyPayments();
   const today = getTodayDate();
   const monthStart = `${today.slice(0, 7)}-01`;
@@ -2529,6 +2530,8 @@ export async function getProjectDetailData(
   const totalPayment = payments.reduce((s, p) => s + p.totalAmount, 0);
   const totalReceived = payments.reduce((s, p) => s + p.receivedAmount, 0);
   const totalBalance = payments.reduce((s, p) => s + p.balanceDue, 0);
+  // Client and money details are visible to the Super Admin only.
+  const showClientData = session.user.role === "SUPER_ADMIN";
 
   return {
     id: projectId,
@@ -2542,13 +2545,13 @@ export async function getProjectDetailData(
     createdByName: String(creatorUser?.fullName ?? "Unknown"),
     closedByEmployeeId: String(project.closedByEmployeeId ?? ""),
     closedByEmployeeAt: project.closedByEmployeeAt ? formatDate(project.closedByEmployeeAt) : "",
-    clientName: String((project as { clientName?: string }).clientName ?? ""),
-    clientBudget: Number((project as { clientBudget?: number }).clientBudget ?? 0),
+    clientName: showClientData ? String((project as { clientName?: string }).clientName ?? "") : "",
+    clientBudget: showClientData ? Number((project as { clientBudget?: number }).clientBudget ?? 0) : 0,
     assignedEmployees,
-    payments,
-    totalPayment,
-    totalReceived,
-    totalBalance,
+    payments: showClientData ? payments : [],
+    totalPayment: showClientData ? totalPayment : 0,
+    totalReceived: showClientData ? totalReceived : 0,
+    totalBalance: showClientData ? totalBalance : 0,
     dsrTotalCount: dsrEntries.length,
   };
 }
