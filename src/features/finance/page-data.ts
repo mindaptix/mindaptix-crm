@@ -1,6 +1,7 @@
 import "server-only";
 import connectDb from "@/database/mongodb/connect";
 import { FinanceEntryModel } from "@/database/mongodb/models/finance/finance-entry";
+import { SkydoInvoiceModel } from "@/database/mongodb/models/finance/skydo-invoice";
 import { ClientAccountModel } from "@/database/mongodb/models/sales/client-account";
 import type { FinanceEntryView } from "@/features/finance/calc";
 import type { ClientAccountView } from "@/features/clients/types";
@@ -10,11 +11,17 @@ function assertSuperAdmin(session: AuthenticatedSession) {
   if (session.user.role !== "SUPER_ADMIN") throw Object.assign(new Error("Super Admin only."), { status: 403 });
 }
 
-export async function getFinancePageData(session: AuthenticatedSession): Promise<{ entries: FinanceEntryView[] }> {
+export type SkydoInvoiceView = { invoiceNo: string; clientName: string; status: string; currency: string; amount: number; outstanding: number; invoiceDate: string; dueDate: string; paidDate: string };
+
+export async function getFinancePageData(session: AuthenticatedSession): Promise<{ entries: FinanceEntryView[]; skydoInvoices: SkydoInvoiceView[] }> {
   assertSuperAdmin(session);
   await connectDb();
-  const docs = await FinanceEntryModel.find({}).sort({ kind: -1, category: 1, name: 1 }).lean();
+  const [docs, skydo] = await Promise.all([
+    FinanceEntryModel.find({}).sort({ kind: -1, category: 1, name: 1 }).lean(),
+    SkydoInvoiceModel.find({}).sort({ invoiceNo: -1 }).limit(1000).lean(),
+  ]);
   return {
+    skydoInvoices: skydo.map((d) => ({ invoiceNo: d.invoiceNo, clientName: d.clientName ?? "", status: d.status ?? "", currency: d.currency ?? "", amount: d.amount ?? 0, outstanding: d.outstanding ?? 0, invoiceDate: d.invoiceDate ?? "", dueDate: d.dueDate ?? "", paidDate: d.paidDate ?? "" })),
     entries: docs.map((d) => ({
       id: d._id.toString(),
       kind: d.kind,

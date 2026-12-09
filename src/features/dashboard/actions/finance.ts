@@ -5,6 +5,8 @@ import { getCurrentSession } from "@/features/auth/lib/auth-session";
 import connectDb from "@/database/mongodb/connect";
 import { FINANCE_CATEGORIES, FinanceEntryModel, type FinanceCategory } from "@/database/mongodb/models/finance/finance-entry";
 import { parseCsv } from "@/features/clients/csv";
+import { SkydoInvoiceModel } from "@/database/mongodb/models/finance/skydo-invoice";
+import { parseSkydoCsv } from "@/features/finance/skydo-csv";
 
 type FinanceState = { error?: string; success?: string };
 
@@ -120,4 +122,23 @@ export async function importFinanceCsv(_previous: FinanceState, formData: FormDa
   if (!count) return { error: "No valid rows found in the CSV." };
   revalidatePath("/dashboard/finance");
   return { success: `Imported ${count} entries.` };
+}
+
+/** Imports the Skydo invoices export (Skydo > Invoices > Download). Matched by invoice number, so re-importing updates. */
+export async function importSkydoCsv(_previous: FinanceState, formData: FormData): Promise<FinanceState> {
+  if (!await requireSuperAdmin()) return { error: "Only the Super Admin can manage finance." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose the Skydo CSV file." };
+  if (file.size > 900 * 1024) return { error: "CSV is too large." };
+  let parsed;
+  try {
+    parsed = parseSkydoCsv(await file.text());
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Could not read the CSV." };
+  }
+  if (!parsed.length) return { error: "No invoices found in the CSV." };
+  await connectDb();
+  await SkydoInvoiceModel.bulkWrite(parsed.map((inv) => ({ updateOne: { filter: { invoiceNo: inv.invoiceNo }, update: { $set: inv }, upsert: true } })));
+  revalidatePath("/dashboard/finance");
+  return { success: `Imported ${parsed.length} Skydo invoices.` };
 }

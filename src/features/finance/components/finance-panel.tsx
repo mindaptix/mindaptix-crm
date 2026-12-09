@@ -2,12 +2,13 @@
 
 import { useActionState, useState } from "react";
 import { deleteFinanceEntry, importFinanceCsv, saveFinanceEntry } from "@/features/dashboard/actions/finance";
+import { SkydoSection } from "@/features/finance/components/skydo-section";
 import { CATEGORY_LABELS, formatInr, monthlyInr, summarize, type FinanceEntryView } from "@/features/finance/calc";
 
 const REVENUE_SECTIONS: FinanceEntryView["category"][] = ["RECURRING", "TEMPORARY", "ONE_TIME", "PROSPECT"];
 const EXPENSE_SECTIONS: FinanceEntryView["category"][] = ["SALARY", "RENT", "FREELANCER", "MISC"];
 
-export function FinancePanel({ entries }: { entries: FinanceEntryView[] }) {
+export function FinancePanel({ entries, skydoInvoices }: { entries: FinanceEntryView[]; skydoInvoices: Parameters<typeof SkydoSection>[0]["invoices"] }) {
   const [editing, setEditing] = useState<FinanceEntryView | "new" | null>(null);
   const [importState, importAction, importing] = useActionState(importFinanceCsv, {});
   const s = summarize(entries);
@@ -41,6 +42,8 @@ export function FinancePanel({ entries }: { entries: FinanceEntryView[] }) {
         <Stat label="Monthly net" value={formatInr(s.net)} tone={s.net >= 0 ? "good" : "bad"} hint={`Without temporary clients: ${formatInr(s.netRecurringOnly)}`} />
         <Stat label="One-time pending" value={formatInr(s.oneTimePending)} hint={s.prospect ? `Prospects worth ${formatInr(s.prospect)}/month not counted` : undefined} />
       </section>
+
+      <SkydoSection invoices={skydoInvoices} />
 
       <EntryTable entries={entries} onEdit={setEditing} sections={REVENUE_SECTIONS} title="Revenue" />
       <EntryTable entries={entries} onEdit={setEditing} sections={EXPENSE_SECTIONS} title="Expenses" />

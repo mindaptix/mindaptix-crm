@@ -1,0 +1,101 @@
+"use client";
+
+import { useActionState, useMemo, useState } from "react";
+import { importSkydoCsv } from "@/features/dashboard/actions/finance";
+
+type SkydoInvoice = { invoiceNo: string; clientName: string; status: string; currency: string; amount: number; outstanding: number; invoiceDate: string; dueDate: string; paidDate: string };
+
+const money = (currency: string, v: number) => `${currency} ${v.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const sumByCurrency = (list: Array<{ currency: string; value: number }>) => {
+  const m = new Map<string, number>();
+  for (const x of list) if (x.value) m.set(x.currency, (m.get(x.currency) ?? 0) + x.value);
+  return [...m.entries()].map(([c, v]) => money(c, v)).join(" + ") || "—";
+};
+
+/** Client-wise received vs pending, from the Skydo invoice export. */
+export function SkydoSection({ invoices }: { invoices: SkydoInvoice[] }) {
+  const [state, action, importing] = useActionState(importSkydoCsv, {});
+  const [showAll, setShowAll] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const clients = useMemo(() => {
+    const map = new Map<string, SkydoInvoice[]>();
+    for (const inv of invoices) map.set(inv.clientName || "—", [...(map.get(inv.clientName || "—") ?? []), inv]);
+    return [...map.entries()].map(([name, list]) => ({
+      name,
+      count: list.length,
+      paid: sumByCurrency(list.map((i) => ({ currency: i.currency, value: i.amount - i.outstanding }))),
+      pending: sumByCurrency(list.map((i) => ({ currency: i.currency, value: i.outstanding }))),
+      overdue: list.some((i) => i.outstanding > 0 && i.dueDate && i.dueDate < today),
+      hasPending: list.some((i) => i.outstanding > 0),
+      last: list.map((i) => i.paidDate || i.invoiceDate || i.dueDate).sort().at(-1) ?? "",
+    })).sort((a, b) => Number(b.hasPending) - Number(a.hasPending) || a.name.localeCompare(b.name));
+  }, [invoices, today]);
+
+  const pendingInvoices = invoices.filter((i) => i.outstanding > 0);
+  const rows = showAll ? invoices : pendingInvoices;
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 className="font-semibold text-slate-900">Skydo payments</h2>
+          <p className="text-xs text-slate-500">Skydo &gt; Invoices &gt; Download se CSV lo aur yahan import karo. Dobara import karne pe purane invoices update ho jaate hain.</p>
+        </div>
+        <form action={action} className="flex items-center gap-2">
+          <input accept=".csv,text/csv" className="text-xs" name="file" required type="file" />
+          <button className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50" disabled={importing} type="submit">{importing ? "Importing…" : "Import Skydo CSV"}</button>
+        </form>
+      </div>
+      {state.error ? <p className="px-5 pt-3 text-sm text-rose-600">{state.error}</p> : null}
+      {state.success ? <p className="px-5 pt-3 text-sm text-emerald-600">{state.success}</p> : null}
+
+      {invoices.length === 0 ? <p className="px-5 py-6 text-center text-sm text-slate-500">Abhi koi Skydo data nahi hai.</p> : (
+        <>
+          <div className="grid gap-3 px-5 py-4 sm:grid-cols-2">
+            <div className="rounded-lg bg-emerald-50 p-3"><p className="text-xs font-medium text-emerald-700">Total received</p><p className="mt-1 font-semibold text-emerald-900">{sumByCurrency(invoices.map((i) => ({ currency: i.currency, value: i.amount - i.outstanding })))}</p></div>
+            <div className="rounded-lg bg-amber-50 p-3"><p className="text-xs font-medium text-amber-700">Pending ({pendingInvoices.length} invoices)</p><p className="mt-1 font-semibold text-amber-900">{sumByCurrency(pendingInvoices.map((i) => ({ currency: i.currency, value: i.outstanding })))}</p></div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{["Client", "Invoices", "Received", "Pending", "Last activity"].map((x) => <th className="px-4 py-3 font-medium" key={x}>{x}</th>)}</tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {clients.map((c) => (
+                  <tr key={c.name}>
+                    <td className="px-4 py-3 font-semibold text-slate-800">{c.name}{c.overdue ? <span className="ml-2 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">Overdue</span> : null}</td>
+                    <td className="px-4 py-3 text-slate-600">{c.count}</td>
+                    <td className="px-4 py-3 text-emerald-700">{c.paid}</td>
+                    <td className={`px-4 py-3 ${c.hasPending ? "font-semibold text-amber-700" : "text-slate-400"}`}>{c.pending}</td>
+                    <td className="px-4 py-3 text-slate-600">{c.last || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3">
+            <h3 className="text-sm font-semibold text-slate-800">{showAll ? `All invoices (${invoices.length})` : `Pending invoices (${pendingInvoices.length})`}</h3>
+            <button className="text-xs font-semibold text-indigo-700" onClick={() => setShowAll(!showAll)} type="button">{showAll ? "Sirf pending dikhao" : "Saare invoices dikhao"}</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{["Invoice", "Client", "Status", "Amount", "Outstanding", "Due"].map((x) => <th className="px-4 py-2 font-medium" key={x}>{x}</th>)}</tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((i) => (
+                  <tr key={i.invoiceNo}>
+                    <td className="px-4 py-2 text-slate-700">{i.invoiceNo}</td>
+                    <td className="px-4 py-2 text-slate-700">{i.clientName}</td>
+                    <td className="px-4 py-2 text-slate-600">{i.status}</td>
+                    <td className="px-4 py-2 text-slate-700">{money(i.currency, i.amount)}</td>
+                    <td className={`px-4 py-2 ${i.outstanding > 0 ? "font-semibold text-amber-700" : "text-slate-400"}`}>{money(i.currency, i.outstanding)}</td>
+                    <td className={`px-4 py-2 ${i.outstanding > 0 && i.dueDate && i.dueDate < today ? "font-semibold text-rose-700" : "text-slate-600"}`}>{i.dueDate || "—"}</td>
+                  </tr>
+                ))}
+                {rows.length === 0 ? <tr><td className="px-4 py-4 text-center text-slate-500" colSpan={6}>Koi pending invoice nahi.</td></tr> : null}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
