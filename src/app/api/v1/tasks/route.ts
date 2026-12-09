@@ -1,5 +1,5 @@
 import connectDb from "@/database/mongodb/connect";
-import { TaskModel, TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from "@/database/mongodb/models/task";
+import { TaskModel, TASK_LABELS, TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from "@/database/mongodb/models/task";
 import { UserModel } from "@/database/mongodb/models/user";
 import { requireSession, jsonError, jsonOk } from "@/app/api/v1/_lib/http";
 import { TASK_DESCRIPTION_MAX_LENGTH } from "@/features/tasks/constants";
@@ -109,6 +109,8 @@ export async function POST(request: Request) {
   if (description.length < 6 || description.length > TASK_DESCRIPTION_MAX_LENGTH) {
     return jsonError(400, { error: `Task description must be between 6 and ${TASK_DESCRIPTION_MAX_LENGTH.toLocaleString("en-IN")} characters.` });
   }
+  const badLabels = labels.filter((l) => !(TASK_LABELS as readonly string[]).includes(l));
+  if (badLabels.length) return jsonError(400, { error: `Invalid labels: ${badLabels.join(", ")}. Allowed: ${TASK_LABELS.join(", ")}.` });
   if (!assignedUserId) return jsonError(400, { error: "assignedUserId is required." });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return jsonError(400, { error: "dueDate must be YYYY-MM-DD." });
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(dueTime)) return jsonError(400, { error: "dueTime must be HH:MM (24h)." });
