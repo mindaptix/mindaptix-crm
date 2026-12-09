@@ -13,7 +13,7 @@ const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
  * Pending foreign invoices are estimated in INR from the same currency's past settlements
  * (INR received per unit), since the real figure is only known once Skydo converts it.
  */
-function inrRates(invoices: SkydoInvoice[]) {
+export function inrRates(invoices: Array<Pick<SkydoInvoice, "currency" | "inrReceived" | "outstanding" | "amount">>) {
   const totals = new Map<string, { inr: number; amt: number }>();
   for (const i of invoices) {
     if (i.currency === "INR" || i.inrReceived <= 0 || i.outstanding > 0) continue;
