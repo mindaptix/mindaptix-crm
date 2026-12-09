@@ -4,7 +4,7 @@ import { createNotificationsForUsers } from "@/features/notifications/service";
 import { requireSession, jsonError, jsonOk } from "@/app/api/v1/_lib/http";
 
 export async function POST(request: Request, { params }: { params: Promise<{ taskId: string }> }) {
-  const session = await requireSession();
+  const session = await requireSession({ allowApiToken: true });
   const { taskId } = await params;
 
   let body: { message?: string };
