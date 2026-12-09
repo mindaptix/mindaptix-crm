@@ -66,6 +66,7 @@ export async function GET(request: Request) {
         createdAt: new Date(c.createdAt).toISOString(),
       })),
       checklist: t.checklist ?? [],
+      delayExplanations: (t.delayExplanations ?? []).map((d) => ({ userName: d.userName, reason: d.reason, previousDeadlineAt: d.previousDeadlineAt ? new Date(d.previousDeadlineAt).toISOString() : null, newDeadlineAt: new Date(d.newDeadlineAt).toISOString(), createdAt: new Date(d.createdAt).toISOString() })),
       completedAt: t.completedAt ? new Date(t.completedAt).toISOString() : null,
       reviewedAt: t.reviewedAt ? new Date(t.reviewedAt).toISOString() : null,
       createdAt: t.createdAt ? new Date(t.createdAt).toISOString() : null,

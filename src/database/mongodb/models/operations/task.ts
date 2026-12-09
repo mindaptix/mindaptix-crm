@@ -62,6 +62,19 @@ const taskCommentSchema = new mongoose.Schema(
   { _id: true },
 );
 
+// Written by the assignee when a deadline passes: why it slipped and the new committed deadline.
+const taskDelayExplanationSchema = new mongoose.Schema(
+  {
+    userId: { type: String, required: true },
+    userName: { type: String, required: true, trim: true, maxlength: 80 },
+    reason: { type: String, required: true, trim: true, minlength: 10, maxlength: 500 },
+    previousDeadlineAt: { type: Date, default: null },
+    newDeadlineAt: { type: Date, required: true },
+    createdAt: { type: Date, default: Date.now, required: true },
+  },
+  { _id: false },
+);
+
 const taskChecklistItemSchema = new mongoose.Schema({ title: { type: String, required: true, trim: true, maxlength: 240 }, completed: { type: Boolean, default: false } }, { _id: false });
 
 const taskSchema = new mongoose.Schema(
@@ -125,6 +138,7 @@ const taskSchema = new mongoose.Schema(
       default: [],
     },
     checklist: { type: [taskChecklistItemSchema], default: [] },
+    delayExplanations: { type: [taskDelayExplanationSchema], default: [] },
     completedAt: {
       type: Date,
       default: null,
