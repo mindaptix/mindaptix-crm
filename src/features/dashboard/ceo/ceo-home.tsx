@@ -173,7 +173,7 @@ export function CeoHome({ data, work, name }: { data: CeoHomeData; work: Current
                   </div>
                   <div className="mt-1 flex items-center gap-2">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${rate === null ? "" : rate >= 80 ? "bg-emerald-500" : rate >= 50 ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${rate ?? 0}%` }} /></div>
-                    <span className="w-14 text-right text-xs font-medium text-slate-600">{rate === null ? "—" : `${rate}% done`}</span>
+                    <span className="w-20 shrink-0 whitespace-nowrap text-right text-xs font-medium text-slate-600">{rate === null ? "—" : `${rate}% done`}</span>
                   </div>
                 </li>
               );
@@ -252,7 +252,7 @@ function Panel({ title, subtitle, action, className = "", children }: { title: s
     <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div><h2 className="font-semibold text-slate-900">{title}</h2>{subtitle ? <p className="text-xs text-slate-500">{subtitle}</p> : null}</div>
-        {action}
+        {action ? <div className="shrink-0 whitespace-nowrap">{action}</div> : null}
       </div>
       {children}
     </section>
