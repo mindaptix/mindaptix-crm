@@ -7,6 +7,8 @@ import { FINANCE_CATEGORIES, FinanceEntryModel, type FinanceCategory } from "@/d
 import { parseCsv } from "@/features/clients/csv";
 import { SkydoInvoiceModel } from "@/database/mongodb/models/finance/skydo-invoice";
 import { parseSkydoCsv } from "@/features/finance/skydo-csv";
+import { ProjectModel } from "@/database/mongodb/models/project";
+import { isValidObjectId } from "mongoose";
 
 type FinanceState = { error?: string; success?: string };
 
@@ -53,16 +55,19 @@ export async function saveFinanceEntry(_previous: FinanceState, formData: FormDa
     ...fields,
     active: formData.getAll("active").includes("on"),
     notes: String(formData.get("notes") ?? "").trim().slice(0, 600),
+    projectId: String(formData.get("projectId") ?? "").trim(),
   };
 
   await connectDb();
+  if (doc.projectId && !isValidObjectId(doc.projectId)) return { error: "Select a valid project." };
+  if (doc.projectId && !await ProjectModel.exists({ _id: doc.projectId })) return { error: "Select a valid project." };
   if (id) {
     const updated = await FinanceEntryModel.findByIdAndUpdate(id, { $set: doc }, { runValidators: true });
     if (!updated) return { error: "Entry not found." };
   } else {
     await FinanceEntryModel.create({ ...doc, createdByUserId: session.user.id });
   }
-  revalidatePath("/dashboard/finance");
+  revalidatePath("/dashboard/payments");
   return { success: id ? "Entry updated." : "Entry added." };
 }
 
@@ -71,7 +76,7 @@ export async function deleteFinanceEntry(_previous: FinanceState, formData: Form
   await connectDb();
   const result = await FinanceEntryModel.findByIdAndDelete(String(formData.get("entryId") ?? "").trim());
   if (!result) return { error: "Entry not found." };
-  revalidatePath("/dashboard/finance");
+  revalidatePath("/dashboard/payments");
   return { success: "Entry deleted." };
 }
 
@@ -120,7 +125,7 @@ export async function importFinanceCsv(_previous: FinanceState, formData: FormDa
     count++;
   }
   if (!count) return { error: "No valid rows found in the CSV." };
-  revalidatePath("/dashboard/finance");
+  revalidatePath("/dashboard/payments");
   return { success: `Imported ${count} entries.` };
 }
 
@@ -139,6 +144,25 @@ export async function importSkydoCsv(_previous: FinanceState, formData: FormData
   if (!parsed.length) return { error: "No invoices found in the CSV." };
   await connectDb();
   await SkydoInvoiceModel.bulkWrite(parsed.map((inv) => ({ updateOne: { filter: { invoiceNo: inv.invoiceNo }, update: { $set: inv }, upsert: true } })));
-  revalidatePath("/dashboard/finance");
+  // New invoices of a client that is already linked to a project inherit that project.
+  const linked = await SkydoInvoiceModel.aggregate<{ _id: string; projectId: string }>([
+    { $match: { projectId: { $ne: "" } } },
+    { $group: { _id: "$clientName", projectId: { $first: "$projectId" } } },
+  ]);
+  for (const l of linked) await SkydoInvoiceModel.updateMany({ clientName: l._id, projectId: "" }, { $set: { projectId: l.projectId } });
+  revalidatePath("/dashboard/payments");
   return { success: `Imported ${parsed.length} Skydo invoices.` };
+}
+
+/** Links every Skydo invoice of one client (and its future imports) to a CRM project. Empty projectId unlinks. */
+export async function linkSkydoClientToProject(_previous: FinanceState, formData: FormData): Promise<FinanceState> {
+  if (!await requireSuperAdmin()) return { error: "Only the Super Admin can manage finance." };
+  const clientName = String(formData.get("clientName") ?? "").trim();
+  const projectId = String(formData.get("projectId") ?? "").trim();
+  if (!clientName) return { error: "Client missing." };
+  await connectDb();
+  if (projectId && (!isValidObjectId(projectId) || !await ProjectModel.exists({ _id: projectId }))) return { error: "Select a valid project." };
+  await SkydoInvoiceModel.updateMany({ clientName }, { $set: { projectId } });
+  revalidatePath("/dashboard/payments");
+  return { success: projectId ? "Project linked." : "Project unlinked." };
 }

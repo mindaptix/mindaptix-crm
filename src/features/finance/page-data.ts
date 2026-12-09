@@ -11,7 +11,7 @@ function assertSuperAdmin(session: AuthenticatedSession) {
   if (session.user.role !== "SUPER_ADMIN") throw Object.assign(new Error("Super Admin only."), { status: 403 });
 }
 
-export type SkydoInvoiceView = { invoiceNo: string; clientName: string; status: string; currency: string; amount: number; outstanding: number; invoiceDate: string; dueDate: string; paidDate: string };
+export type SkydoInvoiceView = { invoiceNo: string; clientName: string; status: string; currency: string; amount: number; outstanding: number; invoiceDate: string; dueDate: string; paidDate: string; projectId: string };
 
 export async function getFinancePageData(session: AuthenticatedSession): Promise<{ entries: FinanceEntryView[]; skydoInvoices: SkydoInvoiceView[] }> {
   assertSuperAdmin(session);
@@ -21,7 +21,7 @@ export async function getFinancePageData(session: AuthenticatedSession): Promise
     SkydoInvoiceModel.find({}).sort({ invoiceNo: -1 }).limit(1000).lean(),
   ]);
   return {
-    skydoInvoices: skydo.map((d) => ({ invoiceNo: d.invoiceNo, clientName: d.clientName ?? "", status: d.status ?? "", currency: d.currency ?? "", amount: d.amount ?? 0, outstanding: d.outstanding ?? 0, invoiceDate: d.invoiceDate ?? "", dueDate: d.dueDate ?? "", paidDate: d.paidDate ?? "" })),
+    skydoInvoices: skydo.map((d) => ({ invoiceNo: d.invoiceNo, clientName: d.clientName ?? "", status: d.status ?? "", currency: d.currency ?? "", amount: d.amount ?? 0, outstanding: d.outstanding ?? 0, invoiceDate: d.invoiceDate ?? "", dueDate: d.dueDate ?? "", paidDate: d.paidDate ?? "", projectId: d.projectId ?? "" })),
     entries: docs.map((d) => ({
       id: d._id.toString(),
       kind: d.kind,
@@ -37,6 +37,7 @@ export async function getFinancePageData(session: AuthenticatedSession): Promise
       receivedInr: d.receivedInr ?? 0,
       active: d.active !== false,
       notes: d.notes ?? "",
+      projectId: d.projectId ?? "",
     })),
   };
 }

@@ -26,9 +26,9 @@ test("employee navigation contains only personal work and self-service areas", (
   }
 });
 
-test("client and finance pages are visible to the Super Admin only", () => {
+test("client and money pages are visible to the Super Admin only", () => {
   const { getDashboardNavItemsForRole } = loadConfig();
-  for (const key of ["clients", "finance", "payments", "payroll"]) {
+  for (const key of ["clients", "payments", "payroll"]) {
     assert.equal(getDashboardNavItemsForRole("SUPER_ADMIN").some((i) => i.key === key), true, `${key} must be available to the Super Admin`);
     for (const role of ["MANAGER", "EMPLOYEE", "SALES"]) {
       assert.equal(getDashboardNavItemsForRole(role).some((i) => i.key === key), false, `${key} must not be available to ${role}`);

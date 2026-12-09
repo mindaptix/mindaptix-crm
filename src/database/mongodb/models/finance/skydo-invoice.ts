@@ -14,6 +14,7 @@ const skydoInvoiceSchema = new mongoose.Schema(
     dueDate: { type: String, trim: true, default: "" },
     paidDate: { type: String, trim: true, default: "" },
     inrReceived: { type: Number, default: 0 },
+    projectId: { type: String, trim: true, default: "", index: true },
   },
   baseSchemaOptions,
 );

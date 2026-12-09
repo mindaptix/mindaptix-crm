@@ -29,6 +29,7 @@ const financeEntrySchema = new mongoose.Schema(
     receivedInr: { type: Number, default: 0, min: 0 },
     active: { type: Boolean, default: true },
     notes: { type: String, trim: true, maxlength: 600, default: "" },
+    projectId: { type: String, trim: true, default: "", index: true },
     createdByUserId: { type: String, default: "" },
   },
   baseSchemaOptions,

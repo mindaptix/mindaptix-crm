@@ -13,6 +13,7 @@ export type FinanceEntryView = {
   receivedInr: number;
   active: boolean;
   notes: string;
+  projectId: string;
 };
 
 export const CATEGORY_LABELS: Record<FinanceEntryView["category"], string> = {

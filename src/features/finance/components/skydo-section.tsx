@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { importSkydoCsv } from "@/features/dashboard/actions/finance";
+import { importSkydoCsv, linkSkydoClientToProject } from "@/features/dashboard/actions/finance";
 
-type SkydoInvoice = { invoiceNo: string; clientName: string; status: string; currency: string; amount: number; outstanding: number; invoiceDate: string; dueDate: string; paidDate: string };
+type SkydoInvoice = { invoiceNo: string; clientName: string; status: string; currency: string; amount: number; outstanding: number; invoiceDate: string; dueDate: string; paidDate: string; projectId: string };
+type ProjectOption = { id: string; name: string };
 
 const money = (currency: string, v: number) => `${currency} ${v.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const sumByCurrency = (list: Array<{ currency: string; value: number }>) => {
@@ -13,7 +14,7 @@ const sumByCurrency = (list: Array<{ currency: string; value: number }>) => {
 };
 
 /** Client-wise received vs pending, from the Skydo invoice export. */
-export function SkydoSection({ invoices }: { invoices: SkydoInvoice[] }) {
+export function SkydoSection({ invoices, projects }: { invoices: SkydoInvoice[]; projects: ProjectOption[] }) {
   const [state, action, importing] = useActionState(importSkydoCsv, {});
   const [showAll, setShowAll] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
@@ -23,6 +24,7 @@ export function SkydoSection({ invoices }: { invoices: SkydoInvoice[] }) {
     for (const inv of invoices) map.set(inv.clientName || "—", [...(map.get(inv.clientName || "—") ?? []), inv]);
     return [...map.entries()].map(([name, list]) => ({
       name,
+      projectId: list.find((i) => i.projectId)?.projectId ?? "",
       count: list.length,
       paid: sumByCurrency(list.map((i) => ({ currency: i.currency, value: i.amount - i.outstanding }))),
       pending: sumByCurrency(list.map((i) => ({ currency: i.currency, value: i.outstanding }))),
@@ -58,11 +60,12 @@ export function SkydoSection({ invoices }: { invoices: SkydoInvoice[] }) {
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{["Client", "Invoices", "Received", "Pending", "Last activity"].map((x) => <th className="px-4 py-3 font-medium" key={x}>{x}</th>)}</tr></thead>
+              <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{["Client", "Project", "Invoices", "Received", "Pending", "Last activity"].map((x) => <th className="px-4 py-3 font-medium" key={x}>{x}</th>)}</tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {clients.map((c) => (
                   <tr key={c.name}>
                     <td className="px-4 py-3 font-semibold text-slate-800">{c.name}{c.overdue ? <span className="ml-2 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">Overdue</span> : null}</td>
+                    <td className="px-4 py-3"><ProjectLink clientName={c.name} projectId={c.projectId} projects={projects} /></td>
                     <td className="px-4 py-3 text-slate-600">{c.count}</td>
                     <td className="px-4 py-3 text-emerald-700">{c.paid}</td>
                     <td className={`px-4 py-3 ${c.hasPending ? "font-semibold text-amber-700" : "text-slate-400"}`}>{c.pending}</td>
@@ -97,5 +100,19 @@ export function SkydoSection({ invoices }: { invoices: SkydoInvoice[] }) {
         </>
       )}
     </section>
+  );
+}
+
+function ProjectLink({ clientName, projectId, projects }: { clientName: string; projectId: string; projects: ProjectOption[] }) {
+  const [state, action, saving] = useActionState(linkSkydoClientToProject, {});
+  return (
+    <form action={action}>
+      <input name="clientName" type="hidden" value={clientName} />
+      <select className="max-w-[180px] rounded-md border border-slate-300 px-2 py-1 text-xs disabled:opacity-50" defaultValue={projectId} disabled={saving} name="projectId" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+        <option value="">Link project…</option>
+        {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      {state.error ? <p className="text-xs text-rose-600">{state.error}</p> : null}
+    </form>
   );
 }

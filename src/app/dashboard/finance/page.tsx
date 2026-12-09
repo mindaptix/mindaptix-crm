@@ -1,2 +1,3 @@
-import { renderDashboardRoute } from "@/features/dashboard/router";
-export default async function DashboardFinancePage() { return renderDashboardRoute("finance"); }
+import { redirect } from "next/navigation";
+// Profit & Loss now lives inside the Payments tab.
+export default function DashboardFinancePage() { redirect("/dashboard/payments"); }

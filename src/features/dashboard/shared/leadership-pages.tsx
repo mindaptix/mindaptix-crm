@@ -1,8 +1,7 @@
 import "server-only";
 import { getPaymentsPageData } from "@/features/payments/server/page-data";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AnnouncementsPanel } from "@/features/dashboard/components/announcements-panel";
-import { ClientPaymentsPanel } from "@/features/payments/components/client-payments-panel";
 import { AttendancePanel } from "@/features/dashboard/components/attendance-panel";
 import { DsrPanel } from "@/features/dashboard/components/dsr-panel";
 import { EmployeesManagementPanel } from "@/features/dashboard/components/employees-management-panel";
@@ -19,7 +18,7 @@ import { AllDocumentsPanel } from "@/features/dashboard/components/all-documents
 import { HolidayCalendarPanel } from "@/features/dashboard/components/holiday-calendar-panel";
 import { ClientsPanel } from "@/features/dashboard/components/clients-panel";
 import { EarnMorePanel } from "@/features/dashboard/components/earn-more-panel";
-import { FinancePanel } from "@/features/finance/components/finance-panel";
+import { PaymentsWorkspace } from "@/features/payments/components/payments-workspace";
 import { ClientAccountsPanel } from "@/features/clients/components/client-accounts-panel";
 import { getClientAccountsData, getFinancePageData } from "@/features/finance/page-data";
 import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
@@ -112,8 +111,10 @@ export async function renderLeadershipDashboardPage(page: DashboardPageKey, sess
       return <ExpensesPanel data={data} />;
     }
     case "payments": {
-      const data = await getPaymentsPageData(session);
-      return <ClientPaymentsPanel data={data} />;
+      if (session.user.role !== "SUPER_ADMIN") notFound();
+      const [payments, finance] = await Promise.all([getPaymentsPageData(session), getFinancePageData(session)]);
+      const projects = payments.projectSuggestions.map((p) => ({ id: p.id, name: p.projectName }));
+      return <PaymentsWorkspace finance={{ ...finance, projects }} initialView="pnl" payments={payments} />;
     }
     case "announcements": {
       const data = await getAnnouncementsPageData(session);
@@ -133,8 +134,7 @@ export async function renderLeadershipDashboardPage(page: DashboardPageKey, sess
       );
     }
     case "finance": {
-      if (session.user.role !== "SUPER_ADMIN") notFound();
-      return <FinancePanel {...await getFinancePageData(session)} />;
+      redirect("/dashboard/payments");
     }
     case "settings": {
       const data = await getSettingsPageData(session);

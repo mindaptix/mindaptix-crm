@@ -8,7 +8,10 @@ import { CATEGORY_LABELS, formatInr, monthlyInr, summarize, type FinanceEntryVie
 const REVENUE_SECTIONS: FinanceEntryView["category"][] = ["RECURRING", "TEMPORARY", "ONE_TIME", "PROSPECT"];
 const EXPENSE_SECTIONS: FinanceEntryView["category"][] = ["SALARY", "RENT", "FREELANCER", "MISC"];
 
-export function FinancePanel({ entries, skydoInvoices }: { entries: FinanceEntryView[]; skydoInvoices: Parameters<typeof SkydoSection>[0]["invoices"] }) {
+type ProjectOption = { id: string; name: string };
+
+export function FinancePanel({ entries, skydoInvoices, projects }: { entries: FinanceEntryView[]; skydoInvoices: Parameters<typeof SkydoSection>[0]["invoices"]; projects: ProjectOption[] }) {
+  const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "";
   const [editing, setEditing] = useState<FinanceEntryView | "new" | null>(null);
   const [importState, importAction, importing] = useActionState(importFinanceCsv, {});
   const s = summarize(entries);
@@ -43,12 +46,12 @@ export function FinancePanel({ entries, skydoInvoices }: { entries: FinanceEntry
         <Stat label="One-time pending" value={formatInr(s.oneTimePending)} hint={s.prospect ? `Prospects worth ${formatInr(s.prospect)}/month not counted` : undefined} />
       </section>
 
-      <SkydoSection invoices={skydoInvoices} />
+      <SkydoSection invoices={skydoInvoices} projects={projects} />
 
-      <EntryTable entries={entries} onEdit={setEditing} sections={REVENUE_SECTIONS} title="Revenue" />
-      <EntryTable entries={entries} onEdit={setEditing} sections={EXPENSE_SECTIONS} title="Expenses" />
+      <EntryTable entries={entries} onEdit={setEditing} projectName={projectName} sections={REVENUE_SECTIONS} title="Revenue" />
+      <EntryTable entries={entries} onEdit={setEditing} projectName={projectName} sections={EXPENSE_SECTIONS} title="Expenses" />
 
-      {editing ? <EntryForm entry={editing === "new" ? null : editing} key={editing === "new" ? "new" : editing.id} onClose={() => setEditing(null)} /> : null}
+      {editing ? <EntryForm entry={editing === "new" ? null : editing} key={editing === "new" ? "new" : editing.id} onClose={() => setEditing(null)} projects={projects} /> : null}
     </div>
   );
 }
@@ -64,7 +67,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
   );
 }
 
-function EntryTable({ title, sections, entries, onEdit }: { title: string; sections: FinanceEntryView["category"][]; entries: FinanceEntryView[]; onEdit: (e: FinanceEntryView) => void }) {
+function EntryTable({ title, sections, entries, onEdit, projectName }: { title: string; sections: FinanceEntryView["category"][]; entries: FinanceEntryView[]; onEdit: (e: FinanceEntryView) => void; projectName: (id: string) => string }) {
   const rows = entries.filter((e) => sections.includes(e.category)).sort((a, b) => sections.indexOf(a.category) - sections.indexOf(b.category));
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -72,13 +75,14 @@ function EntryTable({ title, sections, entries, onEdit }: { title: string; secti
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500">
-            <tr>{["Name", "Type", "Monthly (₹)", "Details", ""].map((h) => <th className="px-4 py-3 font-medium" key={h}>{h}</th>)}</tr>
+            <tr>{["Name", "Type", "Project", "Monthly (₹)", "Details", ""].map((h) => <th className="px-4 py-3 font-medium" key={h}>{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map((e) => (
               <tr className={e.active ? "" : "opacity-50"} key={e.id}>
                 <td className="px-4 py-3 font-semibold text-slate-800">{e.name}{e.active ? null : <span className="ml-2 text-xs font-normal text-slate-500">(inactive)</span>}</td>
                 <td className="px-4 py-3 text-slate-600">{CATEGORY_LABELS[e.category]}</td>
+                <td className="px-4 py-3 text-slate-600">{projectName(e.projectId) || "—"}</td>
                 <td className="px-4 py-3 font-medium text-slate-800">{e.category === "ONE_TIME" ? "—" : formatInr(monthlyInr(e))}</td>
                 <td className="px-4 py-3 text-slate-600">
                   {e.currency === "USD_HOURLY" ? <span>${e.hourlyUsd}/hr × {e.hoursPerDay}h × {e.daysPerMonth} days − {e.platformFeePercent}% fee @ ₹{e.usdInrRate}</span> : null}
@@ -88,7 +92,7 @@ function EntryTable({ title, sections, entries, onEdit }: { title: string; secti
                 <td className="px-4 py-3"><button className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700" onClick={() => onEdit(e)} type="button">Edit</button></td>
               </tr>
             ))}
-            {rows.length === 0 ? <tr><td className="px-4 py-6 text-center text-slate-500" colSpan={5}>Nothing here yet.</td></tr> : null}
+            {rows.length === 0 ? <tr><td className="px-4 py-6 text-center text-slate-500" colSpan={6}>Nothing here yet.</td></tr> : null}
           </tbody>
         </table>
       </div>
@@ -96,7 +100,7 @@ function EntryTable({ title, sections, entries, onEdit }: { title: string; secti
   );
 }
 
-function EntryForm({ entry, onClose }: { entry: FinanceEntryView | null; onClose: () => void }) {
+function EntryForm({ entry, onClose, projects }: { entry: FinanceEntryView | null; onClose: () => void; projects: ProjectOption[] }) {
   const [state, action, saving] = useActionState(saveFinanceEntry, {});
   const [deleteState, deleteAction, deleting] = useActionState(deleteFinanceEntry, {});
   const [category, setCategory] = useState<FinanceEntryView["category"]>(entry?.category ?? "RECURRING");
@@ -134,6 +138,12 @@ function EntryForm({ entry, onClose }: { entry: FinanceEntryView | null; onClose
             <Field defaultValue={entry?.amountInr} label={category === "ONE_TIME" ? "Total project value (₹)" : "Amount per month (₹)"} name="amountInr" type="number" />
           )}
           {category === "ONE_TIME" ? <Field defaultValue={entry?.receivedInr} label="Received so far (₹)" name="receivedInr" type="number" /> : null}
+          <label><span className="mb-1 block text-xs font-medium text-slate-700">Project</span>
+            <select className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-sm" defaultValue={entry?.projectId ?? ""} name="projectId">
+              <option value="">No project</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
           <label className="flex items-center gap-2 text-sm text-slate-700"><input name="active" type="hidden" value="off" /><input defaultChecked={entry?.active ?? true} name="active" type="checkbox" value="on" /> Active (count in totals)</label>
           <label className="sm:col-span-2"><span className="mb-1 block text-xs font-medium text-slate-700">Notes</span><textarea className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" defaultValue={entry?.notes} maxLength={600} name="notes" rows={2} /></label>
           {state.error ? <p className="text-sm text-rose-600 sm:col-span-2">{state.error}</p> : null}
