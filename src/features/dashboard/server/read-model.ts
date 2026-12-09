@@ -1701,7 +1701,7 @@ export async function getSettingsPageData(session: AuthenticatedSession): Promis
     officeLongitude: readNumberLike(toRecord(settings).officeLongitude) ?? null,
     geoFenceRadiusMeters: readNumberLike(toRecord(settings).geoFenceRadiusMeters) ?? 1000,
     geoFenceEnabled: Boolean(toRecord(settings).geoFenceEnabled ?? true),
-    aiChatProvider: toRecord(settings).aiChatProvider === "OPENAI" ? "OPENAI" : "GROQ",
+    aiChatProvider: toRecord(settings).aiChatProvider === "OPENAI" ? "OPENAI" : toRecord(settings).aiChatProvider === "KRYVO" ? "KRYVO" : "GROQ",
     groqChatModel: readString(toRecord(settings).groqChatModel) ?? process.env.GROQ_DSR_MODEL ?? "openai/gpt-oss-120b",
     openAiChatModel: readString(toRecord(settings).openAiChatModel) ?? process.env.OPENAI_DSR_MODEL ?? "gpt-4o-mini",
     hasGroqApiKey: Boolean(readString(toRecord(settings).groqApiKeyEncrypted) || process.env.GROQ_API_KEY),

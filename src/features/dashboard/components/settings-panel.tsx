@@ -609,12 +609,12 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
                 <h3 className="text-lg font-semibold leading-tight text-slate-950">Chatbot &amp; DSR Review Provider</h3>
               </div>
             </div>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Groq is the default. Select OpenAI when you want the super-admin DSR chatbot to use OpenAI. When both keys are configured, DSR code verification uses Groq and OpenAI as separate evidence reviewers.</p>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">The chatbot provider answers the super-admin CRM Assistant (bottom-right chat) from live CRM data. Choose Kryvo to use the key saved in the Kryvo AI section below. When both keys are configured, DSR code verification uses Groq and OpenAI as separate evidence reviewers.</p>
             <form action={aiSettingsAction} className="mt-5 space-y-4">
               {aiSettingsState.error ? <Feedback>{aiSettingsState.error}</Feedback> : null}
               {aiSettingsState.success ? <Feedback tone="success">{aiSettingsState.success}</Feedback> : null}
               <div className="grid gap-4 md:grid-cols-3">
-                <label className="block"><span className="mb-2 block text-xs font-medium text-slate-700">Chatbot provider</span><select defaultValue={data.aiChatProvider} name="aiChatProvider" className="w-full rounded-md border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="GROQ">Groq (default)</option><option value="OPENAI">OpenAI</option></select></label>
+                <label className="block"><span className="mb-2 block text-xs font-medium text-slate-700">Chatbot provider</span><select defaultValue={data.aiChatProvider} name="aiChatProvider" className="w-full rounded-md border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="KRYVO">Kryvo</option><option value="GROQ">Groq</option><option value="OPENAI">OpenAI</option></select></label>
                 <InputField defaultValue={data.groqChatModel} label="Groq Model" name="groqChatModel" placeholder="openai/gpt-oss-120b" />
                 <InputField defaultValue={data.openAiChatModel} label="OpenAI Model" name="openAiChatModel" placeholder="gpt-4o-mini" />
               </div>

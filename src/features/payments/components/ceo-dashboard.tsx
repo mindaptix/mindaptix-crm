@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CATEGORY_LABELS, monthlyInr, summarize, type FinanceEntryView } from "@/features/finance/calc";
 import type { SkydoInvoiceView } from "@/features/finance/page-data";
-import { buildPaymentRows } from "@/features/payments/components/payment-ledger";
+import { buildPaymentRows } from "@/features/payments/payment-rows";
 import type { ClientPaymentEntry } from "@/features/payments/types";
 
 // Reference categorical palette, fixed order (validated light-mode steps).

@@ -55,7 +55,7 @@ export async function updateAiSettings(
   const clearGroq = formData.get("clearGroqApiKey") === "true";
   const clearOpenAi = formData.get("clearOpenAiApiKey") === "true";
 
-  if ((provider !== "GROQ" && provider !== "OPENAI") || !validModelName(groqModel) || !validModelName(openAiModel)) {
+  if (!["GROQ", "OPENAI", "KRYVO"].includes(provider) || !validModelName(groqModel) || !validModelName(openAiModel)) {
     return { error: "Choose a provider and enter valid model names." };
   }
   if (groqApiKey.length > 500 || openAiApiKey.length > 500) {
@@ -63,11 +63,13 @@ export async function updateAiSettings(
   }
 
   await connectDb();
-  const existing = await SettingModel.findOne({ key: "company" }, { groqApiKeyEncrypted: 1, openAiApiKeyEncrypted: 1 }).lean();
+  const existing = await SettingModel.findOne({ key: "company" }, { groqApiKeyEncrypted: 1, openAiApiKeyEncrypted: 1, kryvoApiKeyEncrypted: 1 }).lean();
   const groqKeyAvailable = Boolean(groqApiKey || (!clearGroq && (existing?.groqApiKeyEncrypted || process.env.GROQ_API_KEY)));
   const openAiKeyAvailable = Boolean(openAiApiKey || (!clearOpenAi && (existing?.openAiApiKeyEncrypted || process.env.OPENAI_API_KEY)));
   if (provider === "GROQ" && !groqKeyAvailable) return { error: "Add a Groq API key before choosing Groq for the chatbot." };
   if (provider === "OPENAI" && !openAiKeyAvailable) return { error: "Add an OpenAI API key before choosing OpenAI for the chatbot." };
+
+  if (provider === "KRYVO" && !existing?.kryvoApiKeyEncrypted && !process.env.KRYVO_API_KEY) return { error: "Save a Kryvo API key in the Kryvo AI section below before choosing Kryvo for the chatbot." };
 
   const update: Record<string, string> = { aiChatProvider: provider, groqChatModel: groqModel, openAiChatModel: openAiModel };
   if (groqApiKey) update.groqApiKeyEncrypted = encryptApiKey(groqApiKey);

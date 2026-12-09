@@ -662,7 +662,7 @@ export type SettingsPageData = {
   officeLongitude: number | null;
   geoFenceRadiusMeters: number;
   geoFenceEnabled: boolean;
-  aiChatProvider: "GROQ" | "OPENAI";
+  aiChatProvider: "GROQ" | "OPENAI" | "KRYVO";
   taskVerificationEnabled: boolean;
   kryvoApiUrl: string;
   kryvoModel: string;

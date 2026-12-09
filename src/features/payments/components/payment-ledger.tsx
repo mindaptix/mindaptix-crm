@@ -1,45 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { inrRates } from "@/features/finance/components/skydo-section";
 import type { SkydoInvoiceView } from "@/features/finance/page-data";
 import type { ClientPaymentEntry } from "@/features/payments/types";
-
-export type PaymentRow = {
-  key: string;
-  date: string; // YYYY-MM-DD: paid date for money received, due date for money pending
-  client: string;
-  project: string;
-  ref: string;
-  source: "Skydo" | "Manual";
-  kind: "RECEIVED" | "PENDING";
-  amountInr: number;
-  estimate: boolean;
-  overdue: boolean;
-};
-
-/** Every client payment as INR rows: received on its paid date, pending on its due date. */
-export function buildPaymentRows(skydo: SkydoInvoiceView[], payments: ClientPaymentEntry[], projects: { id: string; name: string }[], today: string): PaymentRow[] {
-    const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "";
-    const rate = inrRates(skydo);
-    const out: PaymentRow[] = [];
-    for (const i of skydo) {
-      const base = { client: i.clientName, project: projectName(i.projectId), ref: i.invoiceNo, source: "Skydo" as const };
-      const got = i.inrReceived > 0 ? i.inrReceived : i.currency === "INR" ? i.amount - i.outstanding : 0;
-      if (got > 0) out.push({ ...base, key: `s-${i.invoiceNo}`, date: i.paidDate || i.invoiceDate || i.dueDate, kind: "RECEIVED", amountInr: got, estimate: false, overdue: false });
-      if (i.outstanding > 0) out.push({ ...base, key: `sp-${i.invoiceNo}`, date: i.dueDate || i.invoiceDate, kind: "PENDING", amountInr: i.outstanding * rate(i.currency), estimate: i.currency !== "INR", overdue: Boolean(i.dueDate && i.dueDate < today) });
-    }
-    for (const p of payments) {
-      const base = { client: p.clientName, project: p.projectName || projectName(p.projectId), ref: p.invoiceNumber || "—", source: "Manual" as const };
-      if (p.transactions.length) {
-        for (const t of p.transactions) out.push({ ...base, key: `t-${t.id}`, date: t.txDate.slice(0, 10), kind: "RECEIVED", amountInr: t.txAmount, estimate: false, overdue: false });
-      } else if (p.receivedAmount > 0) {
-        out.push({ ...base, key: `m-${p.id}`, date: (p.receivedDate || p.createdAt).slice(0, 10), kind: "RECEIVED", amountInr: p.receivedAmount, estimate: false, overdue: false });
-      }
-      if (p.balanceDue > 0) out.push({ ...base, key: `mp-${p.id}`, date: p.dueDate.slice(0, 10), kind: "PENDING", amountInr: p.balanceDue, estimate: false, overdue: Boolean(p.dueDate && p.dueDate.slice(0, 10) < today) });
-    }
-    return out.filter((r) => r.date).sort((a, b) => b.date.localeCompare(a.date));
-}
+import { buildPaymentRows, type PaymentRow } from "@/features/payments/payment-rows";
 
 const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
 const monthLabel = (ym: string) => {

@@ -2,27 +2,12 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { importSkydoCsv, linkSkydoClientToProject } from "@/features/dashboard/actions/finance";
+import { inrRates } from "@/features/payments/payment-rows";
 
 type SkydoInvoice = { invoiceNo: string; clientName: string; status: string; currency: string; amount: number; outstanding: number; invoiceDate: string; dueDate: string; paidDate: string; projectId: string; inrReceived: number };
 type ProjectOption = { id: string; name: string };
 
 const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
-
-/**
- * Everything is shown in INR. Received = what reached the bank after Skydo fee + GST.
- * Pending foreign invoices are estimated in INR from the same currency's past settlements
- * (INR received per unit), since the real figure is only known once Skydo converts it.
- */
-export function inrRates(invoices: Array<Pick<SkydoInvoice, "currency" | "inrReceived" | "outstanding" | "amount">>) {
-  const totals = new Map<string, { inr: number; amt: number }>();
-  for (const i of invoices) {
-    if (i.currency === "INR" || i.inrReceived <= 0 || i.outstanding > 0) continue;
-    const t = totals.get(i.currency) ?? { inr: 0, amt: 0 };
-    t.inr += i.inrReceived; t.amt += i.amount;
-    totals.set(i.currency, t);
-  }
-  return (currency: string) => currency === "INR" ? 1 : (() => { const t = totals.get(currency); return t && t.amt ? t.inr / t.amt : 0; })();
-}
 
 /** Client-wise money received (INR, after fees) vs pending, from Skydo invoices. */
 export function SkydoSection({ invoices, projects }: { invoices: SkydoInvoice[]; projects: ProjectOption[] }) {

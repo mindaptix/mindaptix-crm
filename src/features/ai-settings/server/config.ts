@@ -3,7 +3,9 @@ import connectDb from "@/database/mongodb/connect";
 import { SettingModel } from "@/database/mongodb/models/setting";
 import { decryptApiKey } from "./credentials";
 
-export type AiProvider = "groq" | "openai";
+export type AiProvider = "groq" | "openai" | "kryvo";
+
+export const AI_PROVIDER_LABELS: Record<AiProvider, string> = { groq: "Groq", openai: "OpenAI", kryvo: "Kryvo" };
 
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
@@ -30,7 +32,7 @@ export async function getAiRuntimeConfig() {
     kryvoApiKeyEncrypted?: string;
     taskVerificationEnabled?: boolean;
   } | null;
-  const provider: AiProvider = settings?.aiChatProvider === "OPENAI" ? "openai" : "groq";
+  const provider: AiProvider = settings?.aiChatProvider === "OPENAI" ? "openai" : settings?.aiChatProvider === "KRYVO" ? "kryvo" : "groq";
   const groqModel = settings?.groqChatModel || process.env.GROQ_DSR_MODEL || DEFAULT_GROQ_MODEL;
   const openAiModel = settings?.openAiChatModel || process.env.OPENAI_DSR_MODEL || DEFAULT_OPENAI_MODEL;
   const groqKey = readKey(process.env.GROQ_API_KEY, settings?.groqApiKeyEncrypted);
@@ -49,4 +51,9 @@ export async function getAiRuntimeConfig() {
     groq: { key: groqKey, model: groqModel },
     openai: { key: openAiKey, model: openAiModel },
   };
+}
+
+export function chatCompletionsUrl(provider: AiProvider, kryvoUrl: string) {
+  if (provider === "kryvo") return kryvoUrl;
+  return provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
 }

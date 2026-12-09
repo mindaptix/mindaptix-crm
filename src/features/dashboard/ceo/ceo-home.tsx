@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CATEGORY_LABELS, monthlyInr, summarize, type FinanceEntryView } from "@/features/finance/calc";
-import { buildPaymentRows } from "@/features/payments/components/payment-ledger";
+import { buildPaymentRows } from "@/features/payments/payment-rows";
 import type { CeoHomeData } from "@/features/dashboard/ceo/ceo-home-data";
 import type { CurrentWork } from "@/features/dashboard/shared/current-work";
 

@@ -73,7 +73,7 @@ const settingSchema = new mongoose.Schema(
     },
     aiChatProvider: {
       type: String,
-      enum: ["GROQ", "OPENAI"],
+      enum: ["GROQ", "OPENAI", "KRYVO"],
       default: "GROQ",
     },
     groqChatModel: {
