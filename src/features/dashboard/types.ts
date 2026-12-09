@@ -422,7 +422,25 @@ export type TaskCommentView = {
   createdAt: string;
 };
 
+export type TaskVerificationView = {
+  status: "PENDING" | "RUNNING" | "VERIFIED" | "NEEDS_REVIEW" | "SUSPICIOUS" | "ERROR";
+  score: number | null;
+  summary: string;
+  findings: string[];
+  flags: Array<{ code: string; message: string }>;
+  commits: Array<{ sha: string; url: string; message: string; repository: string }>;
+  urlsChecked: Array<{ url: string; status: number; ok: boolean; title: string }>;
+  repositories: string[];
+  aiAvailable: boolean;
+  error: string;
+  checkedAt: string;
+};
+
 export type TaskEntry = {
+  completionNote: string;
+  proofUrls: string[];
+  /** Kryvo AI verification; only filled for Super Admin and managers. */
+  verification: TaskVerificationView | null;
   deadlineAt: string;
   id: string;
   title: string;
@@ -634,6 +652,10 @@ export type SettingsPageData = {
   geoFenceRadiusMeters: number;
   geoFenceEnabled: boolean;
   aiChatProvider: "GROQ" | "OPENAI";
+  taskVerificationEnabled: boolean;
+  kryvoApiUrl: string;
+  kryvoModel: string;
+  hasKryvoApiKey: boolean;
   groqChatModel: string;
   openAiChatModel: string;
   hasGroqApiKey: boolean;

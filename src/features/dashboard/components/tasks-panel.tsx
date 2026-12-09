@@ -13,6 +13,7 @@ import { FormActionButton } from "@/shared/ui/form-action-button";
 import type { TaskEntry, TaskPageData } from "@/features/dashboard/types";
 import type { TaskPriority } from "@/database/mongodb/models/task";
 import { TASK_DESCRIPTION_MAX_LENGTH } from "@/features/tasks/constants";
+import { TaskVerificationCard } from "@/features/task-verification/components/verification-card";
 
 type TasksPanelProps = {
   canAssign: boolean;
@@ -366,6 +367,7 @@ function TaskCard({
   const [expanded, setExpanded] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [closing, setClosing] = useState(false);
   const sc = STATUS_CONFIG[task.status] ?? STATUS_CONFIG.PENDING;
   const pc = PRIORITY_CONFIG[task.priority] ?? PRIORITY_CONFIG.LOW;
 
@@ -490,6 +492,20 @@ function TaskCard({
               </div>
             )}
 
+            {/* Employee's completion note and proof links */}
+            {(task.completionNote || task.proofUrls.length > 0) && ["COMPLETED", "CLOSED", "REJECTED"].includes(task.status) && (
+              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
+                <p className="font-semibold text-slate-700">Completion update</p>
+                {task.completionNote ? <p className="mt-1 whitespace-pre-wrap break-words">{task.completionNote}</p> : null}
+                {task.proofUrls.length > 0 ? <div className="mt-1 flex flex-wrap gap-2">{task.proofUrls.map((url) => <a className="break-all text-indigo-700 hover:underline" href={url} key={url} rel="noreferrer" target="_blank">{url}</a>)}</div> : null}
+              </div>
+            )}
+
+            {/* Kryvo AI verification (leadership only) */}
+            {canAssign && task.verification && ["COMPLETED", "CLOSED", "REJECTED"].includes(task.status) && (
+              <TaskVerificationCard canRerun={canManageLifecycle && task.status === "COMPLETED"} onUpdated={onTaskUpdated} taskId={task.id} verification={task.verification} />
+            )}
+
             {/* Status update + comments + delete */}
             <div className="mt-3 flex flex-wrap items-center gap-3">
               {/* Employee status dropdown — only for assigned user, only PENDING/IN_PROGRESS/COMPLETED */}
@@ -497,21 +513,29 @@ function TaskCard({
                 <form
                   action={async (formData) => {
                     await updateTaskStatus(formData);
+                    setClosing(false);
                     emitDashboardSync("task-updated");
                     onTaskUpdated();
                   }}
-                  className="flex items-center gap-2"
+                  className="flex flex-wrap items-center gap-2"
                 >
                   <input name="taskId" type="hidden" value={task.id} />
                   <select
                     className="rounded-md border border-slate-300 bg-white py-1.5 pl-3 pr-7 text-xs font-medium text-slate-700 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                     defaultValue={task.status === "REJECTED" ? "IN_PROGRESS" : task.status}
                     name="status"
+                    onChange={(event) => setClosing(event.target.value === "COMPLETED" && task.status !== "COMPLETED")}
                   >
                     <option value="PENDING">Pending</option>
                     <option value="IN_PROGRESS">In Progress</option>
                     <option value="COMPLETED">Request closure from Super Admin</option>
                   </select>
+                  {closing ? (
+                    <>
+                      <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" maxLength={1000} name="completionNote" placeholder="What exactly did you complete?" required />
+                      <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" name="proofUrls" placeholder="Proof links: commit / live page / screenshot URL" />
+                    </>
+                  ) : null}
                   <FormActionButton
                     className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
                     pendingLabel="Saving…"

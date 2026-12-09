@@ -7,6 +7,8 @@ export type AiProvider = "groq" | "openai";
 
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
+export const DEFAULT_KRYVO_API_URL = "https://kryvo.devmindaptix.com/api/v1/chat/completions";
+export const DEFAULT_KRYVO_MODEL = "kryvo";
 
 function readKey(value: string | undefined, encrypted: string | undefined) {
   if (encrypted) return decryptApiKey(encrypted);
@@ -23,6 +25,10 @@ export async function getAiRuntimeConfig() {
     openAiChatModel?: string;
     groqApiKeyEncrypted?: string;
     openAiApiKeyEncrypted?: string;
+    kryvoApiUrl?: string;
+    kryvoModel?: string;
+    kryvoApiKeyEncrypted?: string;
+    taskVerificationEnabled?: boolean;
   } | null;
   const provider: AiProvider = settings?.aiChatProvider === "OPENAI" ? "openai" : "groq";
   const groqModel = settings?.groqChatModel || process.env.GROQ_DSR_MODEL || DEFAULT_GROQ_MODEL;
@@ -30,8 +36,16 @@ export async function getAiRuntimeConfig() {
   const groqKey = readKey(process.env.GROQ_API_KEY, settings?.groqApiKeyEncrypted);
   const openAiKey = readKey(process.env.OPENAI_API_KEY, settings?.openAiApiKeyEncrypted);
 
+  const kryvoKey = readKey(process.env.KRYVO_API_KEY, settings?.kryvoApiKeyEncrypted);
+
   return {
     provider,
+    kryvo: {
+      url: settings?.kryvoApiUrl || process.env.KRYVO_API_URL || DEFAULT_KRYVO_API_URL,
+      model: settings?.kryvoModel || process.env.KRYVO_MODEL || DEFAULT_KRYVO_MODEL,
+      key: kryvoKey,
+      enabled: settings?.taskVerificationEnabled !== false,
+    },
     groq: { key: groqKey, model: groqModel },
     openai: { key: openAiKey, model: openAiModel },
   };

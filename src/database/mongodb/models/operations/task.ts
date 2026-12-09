@@ -77,6 +77,31 @@ const taskDelayExplanationSchema = new mongoose.Schema(
 
 const taskChecklistItemSchema = new mongoose.Schema({ title: { type: String, required: true, trim: true, maxlength: 240 }, completed: { type: Boolean, default: false } }, { _id: false });
 
+export const TASK_VERIFICATION_STATUSES = ["PENDING", "RUNNING", "VERIFIED", "NEEDS_REVIEW", "SUSPICIOUS", "ERROR"] as const;
+export type TaskVerificationStatus = (typeof TASK_VERIFICATION_STATUSES)[number];
+
+// Kryvo AI verification of a completion request. Written only by the server-side verification flow.
+const taskVerificationSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: TASK_VERIFICATION_STATUSES, default: "PENDING" },
+    score: { type: Number, default: null },
+    summary: { type: String, default: "", maxlength: 2000 },
+    findings: { type: [String], default: [] },
+    flags: { type: [{ code: { type: String, required: true }, message: { type: String, required: true, maxlength: 400 }, _id: false }], default: [] },
+    commits: { type: [{ sha: String, url: String, message: String, repository: String, committedAt: String, _id: false }], default: [] },
+    urlsChecked: { type: [{ url: String, status: Number, ok: Boolean, title: String, _id: false }], default: [] },
+    repositories: { type: [String], default: [] },
+    aiAvailable: { type: Boolean, default: false },
+    model: { type: String, default: "" },
+    error: { type: String, default: "", maxlength: 400 },
+    leaseId: { type: String, default: "" },
+    requestedAt: { type: Date, default: null },
+    startedAt: { type: Date, default: null },
+    checkedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
 const taskSchema = new mongoose.Schema(
   {
     title: {
@@ -143,6 +168,10 @@ const taskSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Employee's own words and proof links sent with a completion request; used by Kryvo verification.
+    completionNote: { type: String, trim: true, maxlength: 1000, default: "" },
+    proofUrls: { type: [String], default: [] },
+    aiVerification: { type: taskVerificationSchema, default: null },
     reviewedAt: {
       type: Date,
       default: null,
@@ -155,10 +184,15 @@ taskSchema.index({ assignedByUserId: 1, status: 1, createdAt: -1 });
 taskSchema.index({ assignedUserId: 1, status: 1, createdAt: -1 });
 taskSchema.index({ assignedUserId: 1, dueDate: 1, status: 1 });
 taskSchema.index({ priority: 1, status: 1, dueDate: 1 });
+taskSchema.index({ "aiVerification.status": 1, completedAt: -1 });
 
 export type TaskRecord = InferSchemaType<typeof taskSchema> & {
   _id: mongoose.Types.ObjectId;
 };
+
+// A long-running dev server may hold a Task model compiled before the verification fields existed.
+const cachedTaskModel = mongoose.models.Task as Model<TaskRecord> | undefined;
+if (cachedTaskModel && !cachedTaskModel.schema.path("aiVerification")) delete mongoose.models.Task;
 
 export const TaskModel =
   ((mongoose.models.Task as Model<TaskRecord> | undefined) ??

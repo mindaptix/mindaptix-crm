@@ -11,6 +11,9 @@ import { OverdueTaskGate } from "@/features/tasks/components/overdue-task-gate";
 import { getOverdueTasksNeedingReason } from "@/features/tasks/overdue";
 import { getPrivatePerformanceNotice } from "@/features/dashboard/server/private-performance-notice";
 
+// Server actions on dashboard pages schedule Kryvo task verification after responding; allow time for it.
+export const maxDuration = 180;
+
 export default async function DashboardLayout({
   children,
 }: Readonly<{

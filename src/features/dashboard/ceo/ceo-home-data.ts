@@ -18,13 +18,18 @@ export async function getCeoHomeData(session: AuthenticatedSession) {
   const now = new Date();
   const since = new Date(now.getTime() - 30 * 86_400_000);
   const weekAhead = new Date(now.getTime() + 7 * 86_400_000);
-  const [employees, projects, tasks] = await Promise.all([
+  const [employees, projects, tasks, verifiedTasks] = await Promise.all([
     UserModel.find({ role: { $in: ["EMPLOYEE", "MANAGER", "SALES"] }, status: "ACTIVE" }, { fullName: 1 }).sort({ fullName: 1 }).lean(),
     ProjectModel.find({}, { name: 1, status: 1, dueDate: 1 }).lean(),
     TaskModel.find(
       { $or: [{ status: { $in: ["PENDING", "IN_PROGRESS", "REJECTED"] } }, { deadlineAt: { $gte: since } }, { dueDate: { $gte: since.toISOString().slice(0, 10) } }] },
       { assignedUserId: 1, status: 1, deadlineAt: 1, dueDate: 1 },
     ).lean(),
+    // Kryvo results on completion requests from the last 30 days.
+    TaskModel.find(
+      { aiVerification: { $ne: null }, completedAt: { $gte: since }, status: { $in: ["COMPLETED", "CLOSED", "REJECTED"] } },
+      { title: 1, assignedUserId: 1, status: 1, completedAt: 1, "aiVerification.status": 1, "aiVerification.score": 1, "aiVerification.summary": 1, "aiVerification.flags": 1 },
+    ).sort({ completedAt: -1 }).limit(300).lean(),
   ]);
 
   const istToday = new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
@@ -56,7 +61,31 @@ export async function getCeoHomeData(session: AuthenticatedSession) {
   const clientCounts = { ACTIVE: 0, RECENT: 0, PROSPECT: 0, COMPLETED: 0, INACTIVE: 0 } as Record<string, number>;
   for (const c of clientAccounts) clientCounts[c.status] = (clientCounts[c.status] ?? 0) + 1;
 
+  const names = new Map(employees.map((e) => [String(e._id), e.fullName]));
+  const verificationCounts = { VERIFIED: 0, NEEDS_REVIEW: 0, SUSPICIOUS: 0, PENDING: 0 } as Record<string, number>;
+  for (const t of verifiedTasks) {
+    const status = t.aiVerification?.status ?? "PENDING";
+    const key = status === "RUNNING" || status === "ERROR" ? "PENDING" : status;
+    verificationCounts[key] = (verificationCounts[key] ?? 0) + 1;
+  }
+  // Flagged requests still waiting for the Super Admin's decision come first.
+  const flagged = verifiedTasks
+    .filter((t) => t.aiVerification?.status === "SUSPICIOUS" || t.aiVerification?.status === "NEEDS_REVIEW")
+    .sort((a, b) => Number(b.status === "COMPLETED") - Number(a.status === "COMPLETED") || Number(b.aiVerification?.status === "SUSPICIOUS") - Number(a.aiVerification?.status === "SUSPICIOUS"))
+    .slice(0, 8)
+    .map((t) => ({
+      id: String(t._id),
+      title: t.title,
+      person: names.get(t.assignedUserId) ?? "Unknown",
+      status: t.aiVerification?.status as "SUSPICIOUS" | "NEEDS_REVIEW",
+      score: t.aiVerification?.score ?? null,
+      reason: t.aiVerification?.flags?.[0]?.message || t.aiVerification?.summary?.slice(0, 160) || "",
+      awaitingDecision: t.status === "COMPLETED",
+    }));
+  const suspiciousOpen = verifiedTasks.filter((t) => t.status === "COMPLETED" && t.aiVerification?.status === "SUSPICIOUS").length;
+
   return {
+    verification: { counts: verificationCounts, flagged, suspiciousOpen },
     finance: { entries: finance.entries, skydo: finance.skydoInvoices },
     payments: payments.payments,
     projectOptions: payments.projectSuggestions.map((p) => ({ id: p.id, name: p.projectName })),

@@ -96,6 +96,11 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // Kryvo (self-hosted, OpenAI-compatible) task verification.
+    taskVerificationEnabled: { type: Boolean, default: true },
+    kryvoApiUrl: { type: String, trim: true, maxlength: 300, default: "" },
+    kryvoModel: { type: String, trim: true, maxlength: 120, default: "" },
+    kryvoApiKeyEncrypted: { type: String, default: "" },
   },
   baseSchemaOptions,
 );

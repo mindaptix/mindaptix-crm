@@ -88,6 +88,46 @@ export async function updateAiSettings(
   return { success: "AI provider settings saved. API keys are encrypted and never shown again." };
 }
 
+export async function updateKryvoSettings(
+  _previousState: AiSettingsState,
+  formData: FormData,
+): Promise<AiSettingsState> {
+  const session = await getCurrentSession();
+  if (!session || session.user.role !== "SUPER_ADMIN") {
+    return { error: "Only the super admin can manage Kryvo task verification." };
+  }
+  const enabled = formData.get("taskVerificationEnabled") === "true";
+  const url = String(formData.get("kryvoApiUrl") ?? "").trim();
+  const model = String(formData.get("kryvoModel") ?? "").trim();
+  const apiKey = String(formData.get("kryvoApiKey") ?? "").trim();
+  const clearKey = formData.get("clearKryvoApiKey") === "true";
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || url.length > 300) throw new Error();
+  } catch {
+    return { error: "Enter the full https Kryvo chat completions URL." };
+  }
+  if (!validModelName(model)) return { error: "Enter a valid Kryvo model name." };
+  if (apiKey.length > 500) return { error: "API key is too long." };
+
+  const update: Record<string, string | boolean> = { taskVerificationEnabled: enabled, kryvoApiUrl: url, kryvoModel: model };
+  if (apiKey) update.kryvoApiKeyEncrypted = encryptApiKey(apiKey);
+  else if (clearKey) update.kryvoApiKeyEncrypted = "";
+  await connectDb();
+  // Raw collection write so a dev server holding an older Setting schema cannot drop the new fields.
+  await SettingModel.collection.updateOne({ key: "company" }, { $set: update }, { upsert: true });
+
+  const headerStore = await headers();
+  await AuditLogModel.create({
+    actorUserId: session.user.id, actorName: session.user.fullName, actorRole: session.user.role,
+    action: "SETTINGS_UPDATED", targetName: "Kryvo task verification",
+    detail: `enabled=${enabled}, url=${url}, model=${model}, key=${apiKey ? "updated" : clearKey ? "removed" : "unchanged"}`,
+    ipAddress: headerStore.get("x-forwarded-for") ?? "",
+  });
+  revalidatePath("/dashboard/settings");
+  return { success: "Kryvo settings saved." };
+}
+
 export async function updateCompanySettings(
   _previousState: SettingsState,
   formData: FormData,

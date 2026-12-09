@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, useActionState } from "react";
 import { createPortal } from "react-dom";
-import { updateAccountPassword, updateAccountProfile, updateAiSettings, updateBankDetails, updateCompanySettings, uploadProfilePhoto } from "@/features/dashboard/actions/settings";
+import { updateAccountPassword, updateAccountProfile, updateAiSettings, updateBankDetails, updateKryvoSettings, updateCompanySettings, uploadProfilePhoto } from "@/features/dashboard/actions/settings";
 import { addHoliday, deleteHoliday } from "@/features/dashboard/actions/holidays";
 import { Feedback } from "@/shared/ui/feedback";
 import { Button } from "@/shared/ui/button";
@@ -134,6 +134,7 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
     },
   });
   const [aiSettingsState, aiSettingsAction, aiSettingsPending] = useActionState(updateAiSettings, {});
+  const [kryvoState, kryvoAction, kryvoPending] = useActionState(updateKryvoSettings, {});
   const [passwordState, passwordAction, passwordPending] = useActionState(updateAccountPassword, INITIAL_PASSWORD_STATE);
   const [profileState, profileAction, profilePending] = useActionState(updateAccountProfile, {
     values: {
@@ -623,6 +624,27 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600"><label className="flex items-center gap-2"><input name="clearGroqApiKey" type="checkbox" value="true" /> Remove saved Groq key</label><label className="flex items-center gap-2"><input name="clearOpenAiApiKey" type="checkbox" value="true" /> Remove saved OpenAI key</label><span>Keys are encrypted at rest and are never displayed after saving.</span></div>
               <Button className="sm:w-auto" disabled={aiSettingsPending} type="submit">{aiSettingsPending ? "Saving..." : "Save AI Settings"}</Button>
+            </form>
+          </section>
+        ) : null}
+        {data.canManageAi ? (
+          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div>
+              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-indigo-600">Kryvo AI</p>
+              <h3 className="text-lg font-semibold leading-tight text-slate-950">Task Verification</h3>
+            </div>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">When an employee requests closure of a task, Kryvo checks the linked GitHub commits, submitted proof and live links, then marks it Verified, Needs Review or Suspicious. Leave the API key empty if your Kryvo server does not need one.</p>
+            <form action={kryvoAction} className="mt-5 space-y-4">
+              {kryvoState.error ? <Feedback>{kryvoState.error}</Feedback> : null}
+              {kryvoState.success ? <Feedback tone="success">{kryvoState.success}</Feedback> : null}
+              <label className="flex items-center gap-2 text-sm text-slate-700"><input defaultChecked={data.taskVerificationEnabled} name="taskVerificationEnabled" type="checkbox" value="true" /> Verify tasks automatically when they are marked complete</label>
+              <div className="grid gap-4 md:grid-cols-2">
+                <InputField defaultValue={data.kryvoApiUrl} label="Kryvo chat completions URL" name="kryvoApiUrl" placeholder="https://kryvo.devmindaptix.com/api/v1/chat/completions" />
+                <InputField defaultValue={data.kryvoModel} label="Kryvo model" name="kryvoModel" placeholder="kryvo" />
+              </div>
+              <label className="block"><span className="mb-2 block text-xs font-medium text-slate-700">Kryvo API key {data.hasKryvoApiKey ? <span className="text-emerald-600">(configured)</span> : <span className="text-slate-400">(optional)</span>}</span><input autoComplete="off" className="w-full rounded-md border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" name="kryvoApiKey" placeholder={data.hasKryvoApiKey ? "Leave blank to keep current key" : "Only if Kryvo requires a key"} type="password" /></label>
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600"><label className="flex items-center gap-2"><input name="clearKryvoApiKey" type="checkbox" value="true" /> Remove saved Kryvo key</label><span>The key is encrypted at rest and never shown after saving.</span></div>
+              <Button className="sm:w-auto" disabled={kryvoPending} type="submit">{kryvoPending ? "Saving..." : "Save Kryvo Settings"}</Button>
             </form>
           </section>
         ) : null}

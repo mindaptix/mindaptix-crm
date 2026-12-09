@@ -4,6 +4,11 @@ import { UserModel } from "@/database/mongodb/models/user";
 import { createNotificationsForUsers } from "@/features/notifications/service";
 import { missedTaskDeadline, taskDeadline } from "@/features/tasks/deadline";
 import { requireSession, jsonError, jsonOk } from "@/app/api/v1/_lib/http";
+import { normalizeProofUrls } from "@/features/task-verification/rules";
+import { completionVerificationFields, scheduleTaskVerification } from "@/features/task-verification/server/verify";
+
+// Kryvo verification runs after the response (next/server `after`) and needs time for GitHub + AI calls.
+export const maxDuration = 180;
 
 const EMPLOYEE_ALLOWED_STATUSES = ["PENDING", "IN_PROGRESS", "COMPLETED"] as const;
 
@@ -11,7 +16,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ta
   const session = await requireSession();
   const { taskId } = await params;
 
-  let body: { status?: string };
+  let body: { status?: string; completionNote?: string; proofUrls?: string[] | string };
   try {
     body = await request.json();
   } catch {
@@ -34,11 +39,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ta
   if (task.status === "FAILED") return jsonError(400, { error: "Failed tasks cannot be reopened by employees." });
 
   const now = new Date();
+  const newlyCompleted = status === "COMPLETED" && task.status !== "COMPLETED";
+  const completionNote = String(body.completionNote ?? "").trim().slice(0, 1000);
+  const proofUrls = normalizeProofUrls(Array.isArray(body.proofUrls) ? body.proofUrls.map(String).join(" ") : String(body.proofUrls ?? ""));
   await TaskModel.findByIdAndUpdate(taskId, {
     status,
     completedAt: status === "COMPLETED" ? (task.status === "COMPLETED" ? task.completedAt ?? now : now) : null,
     ...(missedTaskDeadline(task, now) ? { deadlineMissedAt: task.deadlineMissedAt ?? taskDeadline(task) } : {}),
+    ...(newlyCompleted ? { completionNote, proofUrls, ...(await completionVerificationFields()) } : {}),
   });
+  if (newlyCompleted) scheduleTaskVerification(taskId);
 
   if (status === "COMPLETED" && task.status !== "COMPLETED") {
     const approvers = await UserModel.find({ role: "SUPER_ADMIN", status: "ACTIVE" }, { _id: 1 }).lean();

@@ -72,6 +72,7 @@ export function CeoHome({ data, work, name }: { data: CeoHomeData; work: Current
   if (data.tasks.overdue) alerts.push({ tone: "red", text: `${data.tasks.overdue} tasks deadline cross kar chuke hain`, href: "/dashboard/tasks" });
   if (data.projects.late.length) alerts.push({ tone: "amber", text: `${data.projects.late.length} projects due date ke baad bhi open: ${data.projects.late.slice(0, 3).map((p) => p.name).join(", ")}${data.projects.late.length > 3 ? "…" : ""}`, href: "/dashboard/projects" });
   if (work.insights.missingDsrPeople.length) alerts.push({ tone: "amber", text: `${work.insights.missingDsrPeople.length} log check-in ke baad DSR nahi bhare: ${work.insights.missingDsrPeople.map((p) => p.name).join(", ")}`, href: "/dashboard/dsr" });
+  if (data.verification.suspiciousOpen) alerts.push({ tone: "red", text: `Kryvo ne ${data.verification.suspiciousOpen} completed task suspicious flag kiye hain. Close karne se pehle check karo.`, href: "/dashboard/tasks" });
   if (s.net < 0) alerts.push({ tone: "red", text: `Company loss mein hai: ${inr(s.net)} per month`, href: "/dashboard/payments" });
 
   const hour = new Date().getHours();
@@ -160,7 +161,7 @@ export function CeoHome({ data, work, name }: { data: CeoHomeData; work: Current
         </Panel>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
         <Panel action={<Link className="text-xs font-semibold text-indigo-700 hover:underline" href="/dashboard/tasks">Tasks →</Link>} subtitle={`Pichhle 30 din: ${teamDone}/${teamTotal} tasks time pe complete · ${teamRate}%`} title="Team scorecard">
           <ul className="space-y-3">
             {team.map((p) => {
@@ -179,6 +180,29 @@ export function CeoHome({ data, work, name }: { data: CeoHomeData; work: Current
               );
             })}
             {team.length === 0 ? <li className="py-4 text-center text-sm text-slate-500">Koi task data nahi.</li> : null}
+          </ul>
+        </Panel>
+
+        <Panel action={<Link className="text-xs font-semibold text-indigo-700 hover:underline" href="/dashboard/tasks">Tasks →</Link>} subtitle={`Kryvo AI · pichhle 30 din ke completed tasks`} title="Work verification">
+          <div className="grid grid-cols-3 gap-2">
+            {([["Verified", data.verification.counts.VERIFIED, "text-emerald-700"], ["Needs review", data.verification.counts.NEEDS_REVIEW, "text-amber-700"], ["Suspicious", data.verification.counts.SUSPICIOUS, "text-rose-700"]] as const).map(([label, v, c]) => (
+              <div className="rounded-lg bg-slate-50 px-3 py-2" key={label}><p className="text-[11px] text-slate-500">{label}</p><p className={`text-lg font-semibold ${c}`}>{v ?? 0}</p></div>
+            ))}
+          </div>
+          {data.verification.counts.PENDING ? <p className="mt-2 text-xs text-slate-500">{data.verification.counts.PENDING} abhi check ho rahe hain ya check fail hua.</p> : null}
+          <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-500">Manual review chahiye</p>
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {data.verification.flagged.map((t) => (
+              <li className="py-2" key={t.id}>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-medium text-slate-800">{t.title}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${t.status === "SUSPICIOUS" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{t.status === "SUSPICIOUS" ? "Suspicious" : "Review"}{t.score !== null ? ` · ${t.score}` : ""}</span>
+                </div>
+                <p className="text-xs text-slate-500">{t.person}{t.awaitingDecision ? " · closure pending" : ""}</p>
+                {t.reason ? <p className="mt-0.5 text-xs text-slate-600">{t.reason}</p> : null}
+              </li>
+            ))}
+            {data.verification.flagged.length === 0 ? <li className="py-4 text-center text-sm text-slate-500">Koi flagged task nahi.</li> : null}
           </ul>
         </Panel>
 

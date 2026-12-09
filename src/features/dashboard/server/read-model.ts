@@ -79,7 +79,9 @@ import type {
   AssetsPageData,
   EmployeeDocumentsPageData,
   EarnMorePageData,
+  TaskVerificationView,
 } from "@/features/dashboard/types";
+import { DEFAULT_KRYVO_API_URL, DEFAULT_KRYVO_MODEL } from "@/features/ai-settings/server/config";
 
 function getPreviousMonthKey(monthKey: string) {
   const [year, month] = monthKey.split("-").map(Number);
@@ -160,6 +162,7 @@ export type {
   TaskCommentView,
   TaskEntry,
   TaskPageData,
+  TaskVerificationView,
 } from "@/features/dashboard/types";
 
 export async function getDashboardOverviewData(session: AuthenticatedSession): Promise<DashboardOverviewData> {
@@ -1110,7 +1113,7 @@ export async function getTasksPageData(session: AuthenticatedSession): Promise<T
   const awaitingReviewCount = tasks.filter((task) => task.status === "COMPLETED").length;
   const closedCount = tasks.filter((task) => task.status === "CLOSED").length;
   const rejectedCount = tasks.filter((task) => task.status === "REJECTED").length;
-  const taskRows = tasks.map((task) => mapTaskRow(task, userMap));
+  const taskRows = tasks.map((task) => mapTaskRow(task, userMap, hasAdminLikeAccess));
   // Keep urgent unfinished work at the top: overdue first, then the nearest
   // deadlines. Completed and closed work stays below active work.
   taskRows.sort((left, right) => {
@@ -1703,6 +1706,10 @@ export async function getSettingsPageData(session: AuthenticatedSession): Promis
     openAiChatModel: readString(toRecord(settings).openAiChatModel) ?? process.env.OPENAI_DSR_MODEL ?? "gpt-4o-mini",
     hasGroqApiKey: Boolean(readString(toRecord(settings).groqApiKeyEncrypted) || process.env.GROQ_API_KEY),
     hasOpenAiApiKey: Boolean(readString(toRecord(settings).openAiApiKeyEncrypted) || process.env.OPENAI_API_KEY),
+    taskVerificationEnabled: toRecord(settings).taskVerificationEnabled !== false,
+    kryvoApiUrl: readString(toRecord(settings).kryvoApiUrl) || process.env.KRYVO_API_URL || DEFAULT_KRYVO_API_URL,
+    kryvoModel: readString(toRecord(settings).kryvoModel) || process.env.KRYVO_MODEL || DEFAULT_KRYVO_MODEL,
+    hasKryvoApiKey: Boolean(readString(toRecord(settings).kryvoApiKeyEncrypted) || process.env.KRYVO_API_KEY),
     holidays: currentPolicyHolidays(mergeCompanyHolidays(holidays.map((h) => ({
       id: h._id.toString(),
       name: h.name,
@@ -2758,8 +2765,14 @@ function mapTaskRow(task: {
   checklist?: Array<{ title?: string; completed?: boolean }>;
   attachments?: Array<{ name?: string; url?: string }>;
   comments?: Array<{ _id?: { toString(): string }; userName?: string; role?: string; message?: string; createdAt?: Date | null }>;
-}, userMap: Map<string, { fullName: string; profilePhotoUrl: string }>) {
+  completionNote?: string | null;
+  proofUrls?: string[] | null;
+  aiVerification?: unknown;
+}, userMap: Map<string, { fullName: string; profilePhotoUrl: string }>, includeVerification = false) {
   return {
+    completionNote: task.completionNote ?? "",
+    proofUrls: task.proofUrls ?? [],
+    verification: includeVerification ? mapTaskVerification(task.aiVerification) : null,
     id: task._id.toString(),
     title: task.title,
     description: task.description,
@@ -2783,6 +2796,26 @@ function mapTaskRow(task: {
       message: comment.message ?? "",
       createdAt: formatDateTime(comment.createdAt),
     })),
+  };
+}
+
+function mapTaskVerification(value: unknown): TaskVerificationView | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const list = <T,>(item: unknown) => (Array.isArray(item) ? item as T[] : []);
+  const date = (item: unknown) => (item instanceof Date ? item.toISOString() : typeof item === "string" ? item : "");
+  return {
+    status: (readString(row.status) ?? "PENDING") as TaskVerificationView["status"],
+    score: typeof row.score === "number" ? row.score : null,
+    summary: readString(row.summary) ?? "",
+    findings: list<string>(row.findings).filter((item) => typeof item === "string"),
+    flags: list<{ code?: string; message?: string }>(row.flags).map((flag) => ({ code: flag.code ?? "", message: flag.message ?? "" })),
+    commits: list<{ sha?: string; url?: string; message?: string; repository?: string }>(row.commits).map((commit) => ({ sha: commit.sha ?? "", url: commit.url ?? "", message: commit.message ?? "", repository: commit.repository ?? "" })),
+    urlsChecked: list<{ url?: string; status?: number; ok?: boolean; title?: string }>(row.urlsChecked).map((item) => ({ url: item.url ?? "", status: item.status ?? 0, ok: Boolean(item.ok), title: item.title ?? "" })),
+    repositories: list<string>(row.repositories),
+    aiAvailable: Boolean(row.aiAvailable),
+    error: readString(row.error) ?? "",
+    checkedAt: date(row.checkedAt),
   };
 }
 

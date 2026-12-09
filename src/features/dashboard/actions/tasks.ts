@@ -12,6 +12,8 @@ import { saveTaskAttachments } from "@/shared/storage/uploads/work-attachments";
 import { formatIndiaDateKey } from "@/shared/lib/india-time";
 
 import { parseTaskDeadline, taskDeadline, missedTaskDeadline } from "@/features/tasks/deadline";
+import { normalizeProofUrls } from "@/features/task-verification/rules";
+import { completionVerificationFields, scheduleTaskVerification } from "@/features/task-verification/server/verify";
 
 const EMPLOYEE_ALLOWED_STATUSES = ["PENDING", "IN_PROGRESS", "COMPLETED"] as const;
 
@@ -140,11 +142,16 @@ export async function updateTaskStatus(formData: FormData) {
   if (task.status === "CLOSED") throw new Error("Accepted tasks cannot be reopened.");
   if (task.status === "FAILED") throw new Error("Failed tasks cannot be reopened by employees.");
   const now = new Date();
+  const newlyCompleted = status === "COMPLETED" && task.status !== "COMPLETED";
+  const completionNote = String(formData.get("completionNote") ?? "").trim().slice(0, 1000);
+  const proofUrls = normalizeProofUrls(String(formData.get("proofUrls") ?? ""));
   await TaskModel.findByIdAndUpdate(taskId, {
     status,
     completedAt: status === "COMPLETED" ? (task.status === "COMPLETED" ? task.completedAt ?? now : now) : null,
     ...(missedTaskDeadline(task, now) ? { deadlineMissedAt: task.deadlineMissedAt ?? taskDeadline(task) } : {}),
+    ...(newlyCompleted ? { completionNote, proofUrls, ...(await completionVerificationFields()) } : {}),
   });
+  if (newlyCompleted) scheduleTaskVerification(taskId);
 
   // Closure requests go to the only role authorized to approve them,
   // including employee-created daily tasks and manager-assigned tasks.

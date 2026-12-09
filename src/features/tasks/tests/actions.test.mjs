@@ -28,6 +28,8 @@ test('employee cannot forge task assignee or work date', async () => {
     '@/database/mongodb/models/user': { UserModel: { findById: id => { assert.equal(id, 'employee'); return { lean: async () => ({ role: 'EMPLOYEE' }) }; } } },
     '@/shared/storage/uploads/work-attachments': { saveTaskAttachments: async () => [] },
     '@/features/tasks/deadline': { parseTaskDeadline: () => new Date(Date.now() + 86_400_000) },
+    '@/features/task-verification/rules': { normalizeProofUrls: () => [] },
+    '@/features/task-verification/server/verify': { completionVerificationFields: async () => ({}), scheduleTaskVerification: () => {} },
   });
   const form = new FormData();
   for (const [key, value] of Object.entries({ title: 'Review changes', description: `Review and verify the login flow. ${"x".repeat(3_900)}`, assignedUserId: 'another-employee', workDate: '2030-01-01', dueDate: '2026-09-23' })) form.set(key, value);
