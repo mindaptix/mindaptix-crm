@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { deleteClientAccount, importClientAccountsCsv, saveClientAccount } from "@/features/dashboard/actions/client-accounts";
 import type { ClientAccountView, ClientStatus } from "@/features/clients/types";
+import { PROJECT_CATEGORIES, partnerNames, projectCategories, referralKind, type ProjectCategory } from "@/features/clients/categories";
 
 const STATUS_TABS: Array<{ key: "CURRENT" | ClientStatus | "ALL"; label: string }> = [
   { key: "CURRENT", label: "Current (Active + Recent)" },
@@ -23,6 +24,8 @@ const STATUS_STYLE: Record<ClientStatus, string> = {
 export function ClientAccountsPanel({ accounts }: { accounts: ClientAccountView[] }) {
   const [tab, setTab] = useState<(typeof STATUS_TABS)[number]["key"]>("CURRENT");
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<ProjectCategory | "">("");
+  const [source, setSource] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<ClientAccountView | "new" | null>(null);
   const [importState, importAction, importing] = useActionState(importClientAccountsCsv, {});
@@ -36,10 +39,24 @@ export function ClientAccountsPanel({ accounts }: { accounts: ClientAccountView[
     return c;
   }, [accounts]);
 
+  const categoriesById = useMemo(() => new Map(accounts.map((a) => [a.id, new Set(a.engagements.flatMap((e) => projectCategories(e.project)))])), [accounts]);
+  const partners = useMemo(() => [...new Set(accounts.flatMap((a) => partnerNames(a.referral)))].sort(), [accounts]);
+  const summary = useMemo(() => ({
+    current: counts.CURRENT,
+    direct: accounts.filter((a) => referralKind(a.referral) === "Direct").length,
+    partner: accounts.filter((a) => referralKind(a.referral) === "Partner").length,
+    contacts: accounts.reduce((t, a) => t + a.contacts.length, 0),
+  }), [accounts, counts]);
+
   const q = query.trim().toLowerCase();
+  const filtersOn = Boolean(category || source || q);
   const visible = accounts.filter((a) => {
     const inTab = tab === "ALL" || (tab === "CURRENT" ? a.status === "ACTIVE" || a.status === "RECENT" : a.status === tab);
     if (!inTab) return false;
+    if (category && !categoriesById.get(a.id)?.has(category)) return false;
+    if (source === "Direct" || source === "Partner") {
+      if (!a.referral.split(",").some((r) => referralKind(r) === source)) return false;
+    } else if (source && !partnerNames(a.referral).includes(source)) return false;
     if (!q) return true;
     return [a.companyName, a.referral, a.notes, ...a.engagements.map((e) => e.project), ...a.contacts.flatMap((c) => [c.name, c.phone, c.email])].join(" ").toLowerCase().includes(q);
   });
@@ -66,12 +83,36 @@ export function ClientAccountsPanel({ accounts }: { accounts: ClientAccountView[
         {importState.success ? <p className="mt-2 text-sm text-emerald-600">{importState.success}</p> : null}
       </section>
 
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {([["Total clients", accounts.length], ["Current (Active + Recent)", summary.current], ["Direct / via partner", `${summary.direct} / ${summary.partner}`], ["Contacts", summary.contacts]] as const).map(([label, value]) => (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={label}>
+            <p className="text-xs font-medium text-slate-500">{label}</p>
+            <p className="mt-1 text-xl font-semibold text-slate-900">{value}</p>
+          </div>
+        ))}
+      </section>
+
       <section className="flex flex-wrap items-center gap-2">
         {STATUS_TABS.map((t) => (
           <button className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${tab === t.key ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-700"}`} key={t.key} onClick={() => setTab(t.key)} type="button">
             {t.label} ({counts[t.key] ?? 0})
           </button>
         ))}
+      </section>
+
+      <section className="flex flex-wrap items-center gap-2">
+        <select aria-label="Project type" className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" onChange={(e) => setCategory(e.target.value as ProjectCategory | "")} value={category}>
+          <option value="">All project types</option>
+          {PROJECT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select aria-label="Source" className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" onChange={(e) => setSource(e.target.value)} value={source}>
+          <option value="">All sources</option>
+          <option value="Direct">Direct</option>
+          <option value="Partner">Any partner</option>
+          {partners.length ? <optgroup label="Partner">{partners.map((p) => <option key={p} value={p}>{p}</option>)}</optgroup> : null}
+        </select>
+        {filtersOn ? <button className="text-xs font-semibold text-indigo-700" onClick={() => { setCategory(""); setSource(""); setQuery(""); }} type="button">Clear filters</button> : null}
+        <span className="text-xs text-slate-500">Showing {visible.length} of {accounts.length}</span>
         <input className="ml-auto w-full rounded-md border border-slate-300 px-3 py-2 text-sm sm:w-64" onChange={(e) => setQuery(e.target.value)} placeholder="Search name, project, phone…" value={query} />
       </section>
 
@@ -102,8 +143,8 @@ function ClientRow({ account: a, open, onToggle, onEdit }: { account: ClientAcco
       <tr className="cursor-pointer hover:bg-slate-50" onClick={onToggle}>
         <td className="px-4 py-3 font-semibold text-slate-800">{a.companyName}<p className="text-xs font-normal text-slate-500">{a.contacts.length} contact{a.contacts.length === 1 ? "" : "s"}</p></td>
         <td className="px-4 py-3"><span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[a.status]}`}>{a.status}</span></td>
-        <td className="px-4 py-3 text-slate-600">{[...new Set(a.engagements.map((e) => e.project).filter(Boolean))].join(", ") || "—"}</td>
-        <td className="px-4 py-3 text-slate-600">{a.referral || "—"}</td>
+        <td className="max-w-xs px-4 py-3 text-slate-600">{[...new Set(a.engagements.map((e) => e.project).filter(Boolean))].join(", ") || "—"}</td>
+        <td className="px-4 py-3 text-slate-600">{a.referral ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${referralKind(a.referral) === "Direct" ? "bg-indigo-50 text-indigo-700" : "bg-orange-50 text-orange-700"}`}>{a.referral}</span> : "—"}</td>
         <td className="px-4 py-3 text-slate-700">{a.monthlyValueInr ? a.monthlyValueInr.toLocaleString("en-IN") : "—"}</td>
         <td className="px-4 py-3 text-slate-600">{a.lastActivity || "—"}</td>
         <td className="px-4 py-3"><button className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700" onClick={(e) => { e.stopPropagation(); onEdit(); }} type="button">Edit</button></td>
@@ -117,7 +158,7 @@ function ClientRow({ account: a, open, onToggle, onEdit }: { account: ClientAcco
                 <ul className="mt-1 space-y-1.5">
                   {a.contacts.map((c, i) => (
                     <li className="text-slate-700" key={i}>
-                      <span className="font-medium">{c.name || c.whatsappName || "—"}</span>{c.role ? <span className="text-slate-500"> · {c.role}</span> : null}
+                      <span className="font-medium">{c.name || c.whatsappName || "—"}</span>{c.whatsappName && c.name && c.whatsappName !== c.name ? <span className="text-xs text-slate-500"> (WA: {c.whatsappName})</span> : null}{c.role ? <span className="text-slate-500"> · {c.role}</span> : null}
                       <p className="text-xs text-slate-600">{c.phone ? <a className="text-indigo-700" href={`https://wa.me/${c.phone.replace(/[^\d]/g, "")}`} onClick={(e) => e.stopPropagation()} rel="noreferrer" target="_blank">{c.phone}</a> : null}{c.phone && c.email ? " · " : ""}{c.email ? <a className="text-indigo-700" href={`mailto:${c.email}`}>{c.email}</a> : null}</p>
                     </li>
                   ))}
