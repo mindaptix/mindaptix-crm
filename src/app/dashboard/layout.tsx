@@ -9,6 +9,7 @@ import { AnnouncementModel } from "@/database/mongodb/models/system/announcement
 import { formatIndiaDateKey } from "@/shared/lib/india-time";
 import { OverdueTaskGate } from "@/features/tasks/components/overdue-task-gate";
 import { getOverdueTasksNeedingReason } from "@/features/tasks/overdue";
+import { getPrivatePerformanceNotice } from "@/features/dashboard/server/private-performance-notice";
 
 export default async function DashboardLayout({
   children,
@@ -29,5 +30,7 @@ export default async function DashboardLayout({
   ]);
   const visibleAnnouncements = announcements.filter((announcement) => !announcement.targetRoles?.length || announcement.targetRoles.includes(session.user.role)).map((announcement) => ({ id: String(announcement._id), title: announcement.title, body: announcement.body, type: announcement.type, expiresAt: announcement.expiresAt ?? "" }));
   if (session.user.role === "EMPLOYEE") visibleAnnouncements.unshift({ id: "project-repository-reminder", title: "Add your project repositories", body: "Please open Projects and add the GitHub repositories for each project assigned to you. A project can have multiple repositories, such as mobile app, web app and backend repositories.", type: "GENERAL", expiresAt: "" });
+  const privateNotice = getPrivatePerformanceNotice(session.user.id, session.user.role, today);
+  if (privateNotice) visibleAnnouncements.unshift(privateNotice);
   return <DashboardShell session={session} announcementPopup={<><AnnouncementPopup announcements={visibleAnnouncements} dateKey={today} userId={session.user.id} /><OverdueTaskGate tasks={overdueTasks} /></>} adminAssistant={session.user.role === "SUPER_ADMIN" ? <DsrChatbot /> : null} employeeSessionControl={<EmployeeSessionSwitcher placement="sidebar" session={session} employees={employees.map((employee) => ({ id: String(employee._id), name: employee.fullName }))} />}>{children}</DashboardShell>;
 }
