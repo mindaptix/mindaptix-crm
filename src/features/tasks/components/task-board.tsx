@@ -173,14 +173,14 @@ export function TaskBoard({ data }: { data: TaskBoardData }) {
           <div className="flex gap-3 [&>section]:w-[84vw] [&>section]:shrink-0 [&>section]:snap-start sm:[&>section]:w-[300px] xl:[&>section]:w-auto xl:[&>section]:min-w-0 xl:[&>section]:flex-1">
             {COLUMNS.map((column) => {
               const cards = sortCards(visible.filter((card) => columnOf(card) === column.key), column.key);
-              const pinned = isLeader ? [] : cards.filter((card) => card.isMine || card.isTeam);
-              const others = isLeader ? cards : cards.filter((card) => !card.isMine && !card.isTeam);
+              const pinned = cards.filter((card) => card.isMine || card.isTeam);
+              const others = cards.filter((card) => !card.isMine && !card.isTeam);
               return (
                 <Lane color={column.color} count={cards.length} hint={column.hint} key={column.key} title={column.title}>
                   {cards.length === 0 ? <EmptyLane /> : null}
                   {pinned.length ? <GroupLabel text={pinLabel} count={pinned.length} /> : null}
                   {pinned.map((card) => <BoardCard card={card} key={card.id} onOpen={() => setOpenId(card.id)} showLock={!isLeader} />)}
-                  {pinned.length && others.length ? <GroupLabel text="Everyone else (view only)" count={others.length} /> : null}
+                  {pinned.length && others.length ? <GroupLabel text={isLeader ? "Everyone else" : "Everyone else (view only)"} count={others.length} /> : null}
                   {others.map((card) => <BoardCard card={card} key={card.id} onOpen={() => setOpenId(card.id)} showLock={!isLeader} />)}
                 </Lane>
               );

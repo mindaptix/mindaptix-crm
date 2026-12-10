@@ -69,10 +69,10 @@ export function CeoHome({ data, work, name }: { data: CeoHomeData; work: Current
 
   const alerts: Array<{ tone: "red" | "amber"; text: string; href: string }> = [];
   if (overduePay.length) alerts.push({ tone: "red", text: `${overduePay.length} client payment overdue: ${overduePay.map((r) => `${r.client} ${r.estimate ? "≈ " : ""}${short(r.amountInr)}`).join(", ")}`, href: "/dashboard/payments" });
-  if (data.tasks.overdue) alerts.push({ tone: "red", text: `${data.tasks.overdue} tasks deadline cross kar chuke hain`, href: "/dashboard/tasks" });
+  if (data.tasks.overdue) alerts.push({ tone: "red", text: `${data.tasks.overdue} tasks deadline cross kar chuke hain`, href: "/dashboard/tasks/board" });
   if (data.projects.late.length) alerts.push({ tone: "amber", text: `${data.projects.late.length} projects due date ke baad bhi open: ${data.projects.late.slice(0, 3).map((p) => p.name).join(", ")}${data.projects.late.length > 3 ? "…" : ""}`, href: "/dashboard/projects" });
   if (work.insights.missingDsrPeople.length) alerts.push({ tone: "amber", text: `${work.insights.missingDsrPeople.length} log check-in ke baad DSR nahi bhare: ${work.insights.missingDsrPeople.map((p) => p.name).join(", ")}`, href: "/dashboard/dsr" });
-  if (data.verification.suspiciousOpen) alerts.push({ tone: "red", text: `Kryvo ne ${data.verification.suspiciousOpen} completed task suspicious flag kiye hain. Close karne se pehle check karo.`, href: "/dashboard/tasks" });
+  if (data.verification.suspiciousOpen) alerts.push({ tone: "red", text: `Kryvo ne ${data.verification.suspiciousOpen} completed task suspicious flag kiye hain. Close karne se pehle check karo.`, href: "/dashboard/tasks/board" });
   if (s.net < 0) alerts.push({ tone: "red", text: `Company loss mein hai: ${inr(s.net)} per month`, href: "/dashboard/payments" });
 
   const hour = new Date().getHours();
@@ -113,7 +113,7 @@ export function CeoHome({ data, work, name }: { data: CeoHomeData; work: Current
         <Kpi href="/dashboard/payments" label="Month-end pace" sub={`Is speed se ${daysInMonth} tareekh tak`} tone={pace >= s.totalExpenses ? "good" : "bad"} value={short(pace)} />
         <Kpi href="/dashboard/payments" label="Lena baaki" sub={`${pending.length} invoices · ${overduePay.length} overdue`} tone={overduePay.length ? "bad" : undefined} value={short(pendingTotal)} />
         <Kpi href="/dashboard/clients" label="Active clients" sub={`${data.clients.PROSPECT ?? 0} prospects · ${(data.clients.INACTIVE ?? 0) + (data.clients.COMPLETED ?? 0)} purane`} value={String(activeClients)} />
-        <Kpi href="/dashboard/tasks" label="Open tasks" sub={`${data.tasks.dueToday} aaj · ${data.tasks.upcoming} is hafte`} tone={data.tasks.overdue ? "bad" : undefined} value={`${data.tasks.open}`} extra={data.tasks.overdue ? `${data.tasks.overdue} overdue` : undefined} />
+        <Kpi href="/dashboard/tasks/board" label="Open tasks" sub={`${data.tasks.dueToday} aaj · ${data.tasks.upcoming} is hafte`} tone={data.tasks.overdue ? "bad" : undefined} value={`${data.tasks.open}`} extra={data.tasks.overdue ? `${data.tasks.overdue} overdue` : undefined} />
         <Kpi href="/dashboard/attendance" label="Team aaj" sub={`${work.insights.onLeave} leave · ${work.insights.unchecked} absent`} value={`${work.insights.checkedIn}/${work.people.length}`} />
       </div>
 
@@ -162,7 +162,7 @@ export function CeoHome({ data, work, name }: { data: CeoHomeData; work: Current
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
-        <Panel action={<Link className="text-xs font-semibold text-indigo-700 hover:underline" href="/dashboard/tasks">Tasks →</Link>} subtitle={`Pichhle 30 din: ${teamDone}/${teamTotal} tasks time pe complete · ${teamRate}%`} title="Team scorecard">
+        <Panel action={<Link className="text-xs font-semibold text-indigo-700 hover:underline" href="/dashboard/tasks/board">Tasks →</Link>} subtitle={`Pichhle 30 din: ${teamDone}/${teamTotal} tasks time pe complete · ${teamRate}%`} title="Team scorecard">
           <ul className="space-y-3">
             {team.map((p) => {
               const rate = p.total30 ? Math.round((p.done30 / p.total30) * 100) : null;
@@ -183,7 +183,7 @@ export function CeoHome({ data, work, name }: { data: CeoHomeData; work: Current
           </ul>
         </Panel>
 
-        <Panel action={<Link className="text-xs font-semibold text-indigo-700 hover:underline" href="/dashboard/tasks">Tasks →</Link>} subtitle={`Kryvo AI · pichhle 30 din ke completed tasks`} title="Work verification">
+        <Panel action={<Link className="text-xs font-semibold text-indigo-700 hover:underline" href="/dashboard/tasks/board">Tasks →</Link>} subtitle={`Kryvo AI · pichhle 30 din ke completed tasks`} title="Work verification">
           <div className="grid grid-cols-3 gap-2">
             {([["Verified", data.verification.counts.VERIFIED, "text-emerald-700"], ["Needs review", data.verification.counts.NEEDS_REVIEW, "text-amber-700"], ["Suspicious", data.verification.counts.SUSPICIOUS, "text-rose-700"]] as const).map(([label, v, c]) => (
               <div className="rounded-lg bg-slate-50 px-3 py-2" key={label}><p className="text-[11px] text-slate-500">{label}</p><p className={`text-lg font-semibold ${c}`}>{v ?? 0}</p></div>

@@ -101,7 +101,7 @@ export function DashboardTasks({ tasks, userName }: { tasks: DashboardTask[]; us
             <Heading className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.7rem]">{now ? greeting(now) : "Hello"}{firstName ? `, ${firstName}` : ""}</Heading>
             {groups ? <DailySummary overdue={groups.overdue.length} today={groups.today.length} upcoming={groups.upcoming.length} /> : <p className="mt-2 text-sm text-slate-500">Loading your day…</p>}
           </div>
-          <Link href="/dashboard/tasks" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-violet-300 hover:text-violet-700">Full task board <span aria-hidden="true">→</span></Link>
+          <Link href="/dashboard/tasks/board" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-violet-300 hover:text-violet-700">Full task board <span aria-hidden="true">→</span></Link>
         </div>
         {groups && (
           <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
@@ -131,7 +131,7 @@ export function DashboardTasks({ tasks, userName }: { tasks: DashboardTask[]; us
           <TaskGroup urgency="overdue" title="Overdue — do these first" tasks={filtered.overdue} now={now!} onStatusChange={onStatusChange} onStatusError={onStatusError} />
           <TaskGroup urgency="today" title="Due today" tasks={filtered.today} now={now!} onStatusChange={onStatusChange} onStatusError={onStatusError} />
           <TaskGroup urgency="upcoming" title="Coming up" tasks={filtered.upcoming} now={now!} limit={4} onStatusChange={onStatusChange} onStatusError={onStatusError} />
-          {filtered.unscheduled.length > 0 && <p className="text-xs text-slate-500">{plural(filtered.unscheduled.length, "open task")} without a deadline. <Link href="/dashboard/tasks" className="font-semibold text-violet-700 hover:text-violet-900">Plan them on the task board</Link>.</p>}
+          {filtered.unscheduled.length > 0 && <p className="text-xs text-slate-500">{plural(filtered.unscheduled.length, "open task")} without a deadline. <Link href="/dashboard/tasks/board" className="font-semibold text-violet-700 hover:text-violet-900">Plan them on the task board</Link>.</p>}
         </div>
       )}
     </section>
@@ -185,7 +185,7 @@ function TaskGroup({ urgency, title, tasks, now, limit, ...handlers }: { urgency
           <h2 className={`text-sm font-semibold ${style.heading}`}>{title}</h2>
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${style.count}`}>{tasks.length}</span>
         </div>
-        {limit && tasks.length > limit && <Link href="/dashboard/tasks" className="text-xs font-semibold text-violet-700 hover:text-violet-900">View all {tasks.length}</Link>}
+        {limit && tasks.length > limit && <Link href="/dashboard/tasks/board" className="text-xs font-semibold text-violet-700 hover:text-violet-900">View all {tasks.length}</Link>}
       </div>
       <div className={urgency === "upcoming" ? "grid gap-3 lg:grid-cols-2" : "space-y-3"}>
         {visible.map((task) => <TaskCard key={task.id} task={task} urgency={urgency} now={now} compact={urgency === "upcoming"} {...handlers} />)}
@@ -230,7 +230,7 @@ function TaskCard({ task, urgency, now, compact, onStatusChange, onStatusError }
             {isInProgress && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide text-violet-700 ring-1 ring-inset ring-violet-200">In progress</span>}
             {task.status === "REJECTED" && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide text-orange-700 ring-1 ring-inset ring-orange-200">Sent back</span>}
           </div>
-          <Link href="/dashboard/tasks" className="mt-2 block text-base font-semibold leading-snug text-slate-900 hover:text-violet-700">{task.title}</Link>
+          <Link href="/dashboard/tasks/board" className="mt-2 block text-base font-semibold leading-snug text-slate-900 hover:text-violet-700">{task.title}</Link>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
             {(task.clientName || task.projectName) && (
               <span className="inline-flex items-center gap-1 font-medium text-slate-700"><BriefcaseIcon />{task.clientName || task.projectName}{task.clientName && task.projectName && task.projectName !== task.clientName ? <span className="font-normal text-slate-400">· {task.projectName}</span> : null}</span>

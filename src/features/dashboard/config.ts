@@ -70,9 +70,9 @@ export function getDashboardNavItemsForRole(role: UserRole) {
   return DASHBOARD_NAV_ITEMS.filter((item) => !item.allowedRoles || item.allowedRoles.includes(role));
 }
 
+/** Employees land on their task board; leadership and sales land on their dashboard. */
 export function getDefaultDashboardHrefForRole(role: UserRole) {
-  void role;
-  return "/dashboard";
+  return role === "EMPLOYEE" ? "/dashboard/tasks/board" : "/dashboard";
 }
 
 export function getDisplayRoleLabel(role: UserRole) {

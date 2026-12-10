@@ -17,7 +17,7 @@ type EmployeeDashboardOverviewProps = {
 
 const MAIN_LINKS = [
   { id: "attendance", label: "Attendance", href: "/dashboard/attendance", helper: "Check in / out", icon: <AttendanceIcon /> },
-  { id: "tasks", label: "Task board", href: "/dashboard/tasks", helper: "All my tasks", icon: <TasksIcon /> },
+  { id: "tasks", label: "Task board", href: "/dashboard/tasks/board", helper: "All my tasks", icon: <TasksIcon /> },
   { id: "dsr", label: "Submit DSR", href: "/dashboard/dsr", helper: "Daily report", icon: <DsrIcon /> },
   { id: "leave", label: "Leaves", href: "/dashboard/leaves", helper: "Apply or track", icon: <LeavesIcon /> },
 ] as const;

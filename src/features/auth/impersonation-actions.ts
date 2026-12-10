@@ -20,7 +20,7 @@ export async function startEmployeeSession(_state: { error?: string }, data: For
     $set: { impersonatedUserId: employeeId, impersonationExpiresAt: new Date(Date.now() + 30 * 60_000) },
   });
   revalidatePath("/dashboard", "layout");
-  redirect("/dashboard");
+  redirect("/dashboard/tasks/board");
 }
 
 export async function endEmployeeSession() {
