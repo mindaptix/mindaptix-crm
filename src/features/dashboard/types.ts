@@ -450,6 +450,8 @@ export type TaskVerificationView = {
 export type TaskEntry = {
   completionNote: string;
   proofUrls: string[];
+  /** False when no GitHub repo is linked: closure then needs a proof link or screenshot. */
+  hasLinkedRepo: boolean;
   /** Kryvo AI verification; only filled for Super Admin and managers. */
   verification: TaskVerificationView | null;
   deadlineAt: string;

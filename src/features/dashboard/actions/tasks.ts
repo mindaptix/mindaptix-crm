@@ -13,6 +13,7 @@ import { formatIndiaDateKey } from "@/shared/lib/india-time";
 
 import { parseTaskDeadline, taskDeadline, missedTaskDeadline } from "@/features/tasks/deadline";
 import { normalizeProofUrls } from "@/features/task-verification/rules";
+import { taskHasLinkedRepoFor } from "@/features/tasks/server/proof-policy";
 import { completionVerificationFields, scheduleTaskVerification } from "@/features/task-verification/server/verify";
 
 const EMPLOYEE_ALLOWED_STATUSES = ["PENDING", "IN_PROGRESS", "COMPLETED"] as const;
@@ -145,7 +146,15 @@ export async function updateTaskStatus(formData: FormData) {
   const newlyCompleted = status === "COMPLETED" && task.status !== "COMPLETED";
   const completionNote = String(formData.get("completionNote") ?? "").trim().slice(0, 1000);
   const proofUrls = normalizeProofUrls(String(formData.get("proofUrls") ?? ""));
+  const screenshot = formData.get("proofScreenshot");
+  const screenshotFiles = screenshot instanceof File && screenshot.size > 0 ? [screenshot] : [];
+  if (screenshotFiles.length && (!screenshotFiles[0].type.startsWith("image/") || screenshotFiles[0].size > 5 * 1024 * 1024)) throw new Error("Screenshot must be an image under 5 MB.");
+  if (newlyCompleted && !proofUrls.length && !screenshotFiles.length && !(await taskHasLinkedRepoFor(task))) {
+    throw new Error("Add a proof-of-work link or screenshot: no GitHub repo is linked to this task.");
+  }
+  const proofAttachments = newlyCompleted ? await saveTaskAttachments(screenshotFiles) : [];
   await TaskModel.findByIdAndUpdate(taskId, {
+    ...(proofAttachments.length ? { $push: { attachments: { $each: proofAttachments } } } : {}),
     status,
     completedAt: status === "COMPLETED" ? (task.status === "COMPLETED" ? task.completedAt ?? now : now) : null,
     ...(missedTaskDeadline(task, now) ? { deadlineMissedAt: task.deadlineMissedAt ?? taskDeadline(task) } : {}),

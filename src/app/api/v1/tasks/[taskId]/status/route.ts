@@ -5,6 +5,7 @@ import { createNotificationsForUsers } from "@/features/notifications/service";
 import { missedTaskDeadline, taskDeadline } from "@/features/tasks/deadline";
 import { requireSession, jsonError, jsonOk } from "@/app/api/v1/_lib/http";
 import { normalizeProofUrls } from "@/features/task-verification/rules";
+import { taskHasLinkedRepoFor } from "@/features/tasks/server/proof-policy";
 import { completionVerificationFields, scheduleTaskVerification } from "@/features/task-verification/server/verify";
 
 // Kryvo verification runs after the response (next/server `after`) and needs time for GitHub + AI calls.
@@ -42,6 +43,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ta
   const newlyCompleted = status === "COMPLETED" && task.status !== "COMPLETED";
   const completionNote = String(body.completionNote ?? "").trim().slice(0, 1000);
   const proofUrls = normalizeProofUrls(Array.isArray(body.proofUrls) ? body.proofUrls.map(String).join(" ") : String(body.proofUrls ?? ""));
+  if (newlyCompleted && !proofUrls.length && !(await taskHasLinkedRepoFor(task))) {
+    return jsonError(400, { error: "Add a proof-of-work link (proofUrls): no GitHub repo is linked to this task." });
+  }
   await TaskModel.findByIdAndUpdate(taskId, {
     status,
     completedAt: status === "COMPLETED" ? (task.status === "COMPLETED" ? task.completedAt ?? now : now) : null,

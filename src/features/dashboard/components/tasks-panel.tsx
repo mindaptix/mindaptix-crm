@@ -543,7 +543,18 @@ function TaskCard({
                   {closing ? (
                     <>
                       <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" maxLength={1000} name="completionNote" placeholder="What exactly did you complete?" required />
-                      <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" name="proofUrls" placeholder="Proof links: commit / live page / screenshot URL" />
+                      {task.hasLinkedRepo ? (
+                        <>
+                          <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" name="proofUrls" placeholder="Proof links (optional): live page / PR" />
+                          <span className="w-full text-[11px] text-slate-500">GitHub repo linked: your commits will be checked automatically.</span>
+                        </>
+                      ) : (
+                        <>
+                          <input className="w-full rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" name="proofUrls" placeholder="Proof of work: live page / Figma / Drive link" />
+                          <label className="flex items-center gap-2 text-[11px] text-slate-600">or screenshot <input accept="image/png,image/jpeg,image/webp" className="text-[11px]" name="proofScreenshot" type="file" /></label>
+                          <span className="w-full text-[11px] text-amber-700">No GitHub repo is linked to this work, so a link or a screenshot is required.</span>
+                        </>
+                      )}
                     </>
                   ) : null}
                   <FormActionButton

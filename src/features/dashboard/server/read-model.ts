@@ -1,3 +1,4 @@
+import { taskHasLinkedRepo } from "@/features/tasks/proof-policy";
 import "server-only";
 import { taskDeadline, missedTaskDeadline, isTaskFinished } from "@/features/tasks/deadline";
 import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
@@ -1113,7 +1114,12 @@ export async function getTasksPageData(session: AuthenticatedSession): Promise<T
   const awaitingReviewCount = tasks.filter((task) => task.status === "COMPLETED").length;
   const closedCount = tasks.filter((task) => task.status === "CLOSED").length;
   const rejectedCount = tasks.filter((task) => task.status === "REJECTED").length;
-  const taskRows = tasks.map((task) => mapTaskRow(task, userMap, hasAdminLikeAccess));
+  const repoProjects = (await ProjectModel.find({ archivedAt: null }, { name: 1, clientName: 1, repositoryUrls: 1, assignedUserIds: 1 }).lean())
+    .map((project) => ({ id: String(project._id), name: project.name, clientName: project.clientName ?? "", repositoryUrls: project.repositoryUrls ?? [], assignedUserIds: project.assignedUserIds ?? [] }));
+  const taskRows = tasks.map((task) => ({
+    ...mapTaskRow(task, userMap, hasAdminLikeAccess),
+    hasLinkedRepo: taskHasLinkedRepo(task, repoProjects.filter((project) => project.assignedUserIds.includes(task.assignedUserId))),
+  }));
   // Keep urgent unfinished work at the top: overdue first, then the nearest
   // deadlines. Completed and closed work stays below active work.
   taskRows.sort((left, right) => {
@@ -2772,6 +2778,7 @@ function mapTaskRow(task: {
   return {
     completionNote: task.completionNote ?? "",
     proofUrls: task.proofUrls ?? [],
+    hasLinkedRepo: true,
     verification: includeVerification ? mapTaskVerification(task.aiVerification) : null,
     id: task._id.toString(),
     title: task.title,
