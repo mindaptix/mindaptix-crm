@@ -266,3 +266,16 @@ The mobile document endpoints are employee-only and always operate on the
 authenticated employee's records. Manager and administrator document
 management remains available through the web dashboard.
 
+
+## Admin API (Super Admin)
+
+Auth: signed-in Super Admin session, or `Authorization: Bearer <token>` where the token's sha256 is
+`CRM_API_TOKEN_SHA256` and `CRM_API_USER_EMAIL` is a SUPER_ADMIN account.
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/admin/employees` | Active staff with open / overdue / awaiting-review task counts |
+| GET | `/api/v1/admin/tasks?employee=gaurav&date=today&status=open&q=ppcc` | Tasks across all employees (status: `open` default, `all`, or a task status) |
+| PATCH | `/api/v1/admin/tasks/:id` `{ "status": "CLOSED", "note": "..." }` | Close / reject / fail / reopen a task; notifies the employee |
+| GET | `/api/v1/admin/projects?q=ppcc` | Projects with status, team, tech stack, repos |
+| PATCH | `/api/v1/admin/projects/:id` `{ "status": "COMPLETED", "techStack": ["Flutter"], "closeTasks": "ppcc" }` | Update a project; `closeTasks` also closes the team's open tasks matching that text |
