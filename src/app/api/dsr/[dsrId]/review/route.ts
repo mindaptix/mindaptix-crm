@@ -30,7 +30,7 @@ export async function POST(request: Request, context: Context) {
     if (!isSameRequestOrigin(request)) throw new ReviewError("Cross-origin reviews are not allowed.", 403);
     let body: { confirmAuthor?: boolean; refresh?: boolean };
     try { body = await request.json(); } catch { throw new ReviewError("Invalid review request."); }
-    if (!body || body.confirmAuthor !== true) throw new ReviewError("Confirm that the GitHub account belongs to this employee before reviewing.");
+    if (!body) throw new ReviewError("Invalid review request.");
     const { dsrId } = await context.params;
     return Response.json({ result: await runDsrReview(session, dsrId, body.refresh === true) }, { headers });
   } catch (error) { return failure(error); }

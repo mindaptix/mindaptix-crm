@@ -85,6 +85,19 @@ test('commits on feature branches are found, not only on the default branch', as
   assert.equal(result.commits.length, 1);
   assert.equal(result.branch, '2 branches');
 });
+test('without a username, commits from every author on the work date are used', async () => {
+  const row = { sha, author: { login: 'alice' }, commit: { message: 'Added validation', committer: { date: '2026-09-21T10:00:00Z' } } };
+  const calls = [];
+  const client = githubModule(async (url) => {
+    calls.push(url);
+    if (url.includes('/commits?')) return [row, { ...row, sha: 'b'.repeat(40), author: { login: 'bob' } }, { ...row, sha: 'c'.repeat(40), author: null }];
+    if (url.includes('/commits/')) { const id = url.split('/commits/')[1]; return { ...row, sha: id, files: evidence.commits[0].files }; }
+    return { default_branch: 'main' };
+  });
+  const result = await client.collectGithubEvidence(input.githubRepoUrl, '', '', input.workDate);
+  assert.equal(result.commits.length, 3);
+  assert.equal(new URL(calls.find((url) => url.includes('/commits?'))).searchParams.get('author'), null);
+});
 test('a private repo without a token explains how to fix it', async () => {
   const client = githubModule(async () => { throw new Error('Service access failed (404). Check API credentials and repository permissions.'); }, { DSR_GITHUB_ALLOWED_REPOS: 'team/app' });
   await assert.rejects(client.collectGithubEvidence(input.githubRepoUrl, 'alice', '', input.workDate), /no GitHub token is set/);

@@ -55,7 +55,6 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
   const dsr = await loadDsr(session, id);
   const hash = sourceHash(dsr);
   const submittedUrls = dsr.githubRepoUrls?.length ? dsr.githubRepoUrls : (dsr.githubRepoUrl ? [dsr.githubRepoUrl] : []);
-  if (!dsr.githubUsername) throw new ReviewError("This DSR has no GitHub username. Ask the employee to update it.");
   await connectDb();
   // Employee-submitted repos use the DSR branch; the project's other linked repos are checked on their default branch.
   const targets = new Map<string, { url: string; branch: string }>();
@@ -80,7 +79,7 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
   try {
     const signal = AbortSignal.timeout(150_000);
     const linkedRepos = await projectLinkedRepos();
-    const settled = await Promise.allSettled(repositories.map((target) => collectGithubEvidence(target.url, dsr.githubUsername, target.branch, dsr.workDate, signal, linkedRepos)));
+    const settled = await Promise.allSettled(repositories.map((target) => collectGithubEvidence(target.url, "", target.branch, dsr.workDate, signal, linkedRepos)));
     const evidenceRows = settled.flatMap((outcome) => outcome.status === "fulfilled" ? [outcome.value] : []);
     const repoFailures = settled.flatMap((outcome, index) => outcome.status === "rejected" ? [`${parseGithubRepository(repositories[index].url)?.fullName}: ${outcome.reason instanceof Error ? outcome.reason.message : "could not be read"}`] : []);
     if (!evidenceRows.length) throw (settled[0] as PromiseRejectedResult).reason;
@@ -89,7 +88,7 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
     const evidence = {
       repository: evidenceRows.map((row) => row.repository).join(", "),
       branch: [...new Set(evidenceRows.map((row) => row.branch))].join(", "),
-      author: dsr.githubUsername,
+      author: "All authors",
       workDate: dsr.workDate,
       commits: evidenceRows.flatMap((row) => row.commits),
       limited: evidenceRows.some((row) => row.limited),
@@ -105,13 +104,13 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
         else warnings.push(`${providers[index]} assessment unavailable. Retry later or check the provider configuration.`);
       });
       if (!assessments.length) throw new ReviewError("Kryvo did not return a valid assessment. Check the Kryvo API key in Settings, then retry.", 502);
-    } else warnings.push("No attributed commits found for this author, branch and IST work date. This does not prove no work was done; no zero score was assigned.");
+    } else warnings.push(`No commits on ${dsr.workDate} (IST) in: ${evidenceRows.map((row) => parseGithubRepository(row.repository)?.fullName ?? row.repository).join(", ")}. Check that the work was pushed to GitHub and the right repos are linked to the project. This does not prove no work was done; no zero score was assigned.`);
     if (assessments.length === 2 && assessments.every((row) => row.score !== null) && Math.abs(assessments[0].score! - assessments[1].score!) > 20) warnings.push("The two AI scores differ by more than 20 points. Admin review is needed to resolve the disagreement.");
     const result: AiReviewResult = {
       reviewedAt: new Date().toISOString(), reviewedBy: session.user.fullName, sourceHash: hash,
       status: !evidence.commits.length || evidence.limited ? "inconclusive" : assessments.length ? "complete" : "partial",
       repository: evidence.repository, branch: evidence.branch, author: evidence.author, workDate: dsr.workDate,
-      commits: evidence.commits.map((commit) => ({ sha: commit.sha, url: commit.url, message: commit.message, committedAt: commit.committedAt, fileCount: commit.files.length })),
+      commits: evidence.commits.map((commit) => ({ sha: commit.sha, url: commit.url, author: commit.author ?? "", message: commit.message, committedAt: commit.committedAt, fileCount: commit.files.length })),
       assessments, warnings, fullDayAssessment: "Not verifiable from commits alone. Admin review required.",
     };
     const latest = await DailyUpdateModel.findById(id).lean();

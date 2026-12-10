@@ -17,6 +17,7 @@ export type ProviderAssessment = {
 export type CommitEvidence = {
   sha: string;
   url: string;
+  author?: string;
   message: string;
   committedAt: string;
   files: { filename: string; additions: number; deletions: number; patch: string }[];
