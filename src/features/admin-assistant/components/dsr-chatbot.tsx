@@ -37,7 +37,7 @@ export function DsrChatbot() {
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {messages.length > 0 && <button className="text-xs text-slate-400 hover:text-slate-600" onClick={() => setMessages([])} type="button">Clear chat</button>}
         {messages.length === 0 && <><p className="text-sm leading-6 text-slate-600">Ask about clients, payments & revenue, tasks, employees, projects, DSRs or attendance.</p><div className="space-y-2">{SUGGESTIONS.map((suggestion) => <button className="block w-full rounded-lg border border-slate-200 px-3 py-2 text-left text-xs text-slate-700 hover:border-violet-200 hover:bg-violet-50" key={suggestion} onClick={() => ask(suggestion)} type="button">{suggestion}</button>)}</div></>}
-        {messages.map((message, index) => <div className={`whitespace-pre-wrap rounded-xl px-3 py-2.5 text-sm leading-6 ${message.role === "user" ? "ml-8 bg-violet-600 text-white" : "mr-4 bg-slate-100 text-slate-700"}`} key={`${message.role}-${index}`}>{message.text}</div>)}
+        {messages.map((message, index) => <div className={`whitespace-pre-wrap rounded-xl px-3 py-2.5 text-sm leading-6 ${message.role === "user" ? "ml-8 bg-violet-600 text-white" : "mr-4 bg-slate-100 text-slate-700"}`} key={`${message.role}-${index}`}>{message.role === "assistant" ? <ChatText text={message.text} /> : message.text}</div>)}
         {pending && <div className="mr-4 rounded-xl bg-slate-100 px-3 py-2.5 text-sm text-slate-500">Reviewing CRM records…</div>}
       </div>
       <form className="border-t border-slate-200 p-3" onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
@@ -50,4 +50,10 @@ export function DsrChatbot() {
 
 function ChatIcon() {
   return <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="18"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z" /><path d="M8 11h.01M12 11h.01M16 11h.01" strokeLinecap="round" strokeWidth="3" /></svg>;
+}
+
+/** Light rendering for model replies: **bold** shown bold, stray markdown symbols (#, >, ``) removed. */
+function ChatText({ text }: { text: string }) {
+  const clean = text.replace(/^\s*#{1,6}\s+/gm, "").replace(/^\s*>\s?/gm, "").replace(/`/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  return <>{clean.split(/(\*\*[^*]+\*\*)/g).map((part, index) => part.startsWith("**") && part.endsWith("**") ? <strong className="font-semibold text-slate-900" key={index}>{part.slice(2, -2)}</strong> : part.replace(/\*\*/g, ""))}</>;
 }
