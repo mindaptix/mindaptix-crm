@@ -3,9 +3,11 @@ import { createHash, randomUUID } from "node:crypto";
 import connectDb from "@/database/mongodb/connect";
 import { DailyUpdateModel } from "@/database/mongodb/models/daily-update";
 import { DsrAiReviewModel } from "@/database/mongodb/models/operations/dsr-ai-review";
+import { ProjectModel } from "@/database/mongodb/models/project";
 import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
 import type { AiReviewResult, DsrReviewInput, ProviderAssessment } from "../types";
 import { collectGithubEvidence } from "./github";
+import { parseGithubRepository } from "../validation";
 import { assessWithProvider, reviewConfiguration } from "./providers";
 
 export class ReviewError extends Error {
@@ -21,6 +23,11 @@ async function loadDsr(session: AuthenticatedSession, id: string) {
   const dsr = await DailyUpdateModel.findById(id).lean();
   if (!dsr) throw new ReviewError("DSR not found.", 404);
   return dsr;
+}
+/** owner/repo names of every GitHub repository linked to a CRM project. These are approved for AI review automatically. */
+async function projectLinkedRepos() {
+  const projects = await ProjectModel.find({ "repositoryUrls.0": { $exists: true } }, { repositoryUrls: 1 }).lean();
+  return [...new Set(projects.flatMap((project) => project.repositoryUrls ?? []).map((url) => parseGithubRepository(String(url).trim())?.fullName.toLowerCase()).filter((name): name is string => Boolean(name)))];
 }
 export async function getDsrReview(session: AuthenticatedSession, id: string) {
   const dsr = await loadDsr(session, id);
@@ -55,7 +62,8 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
   if (!locked) throw new ReviewError("Review is already running. Check again shortly.", 409);
   try {
     const signal = AbortSignal.timeout(150_000);
-    const evidenceRows = await Promise.all(repositoryUrls.map((repoUrl) => collectGithubEvidence(repoUrl, dsr.githubUsername, dsr.githubBranch ?? "", dsr.workDate, signal)));
+    const linkedRepos = await projectLinkedRepos();
+    const evidenceRows = await Promise.all(repositoryUrls.map((repoUrl) => collectGithubEvidence(repoUrl, dsr.githubUsername, dsr.githubBranch ?? "", dsr.workDate, signal, linkedRepos)));
     const evidence = {
       repository: evidenceRows.map((row) => row.repository).join(", "),
       branch: evidenceRows.map((row) => row.branch).join(", "),

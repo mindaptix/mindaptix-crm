@@ -67,6 +67,18 @@ test('non-approved repositories never use the GitHub token', async () => {
   await assert.rejects(client.collectGithubEvidence('https://github.com/other/private', 'alice', '', input.workDate), /not enabled/);
   assert.equal(called, false);
 });
+test('repositories linked to a CRM project are allowed without editing the env var', async () => {
+  const row = { sha, author: { login: 'alice' }, commit: { message: 'Added validation', committer: { date: '2026-09-21T10:00:00Z' } } };
+  const client = githubModule(async (url) => url.includes('/commits?') ? [row] : url.includes('/commits/') ? { ...row, files: evidence.commits[0].files } : { default_branch: 'main' });
+  const result = await client.collectGithubEvidence('https://github.com/Other/Linked', 'alice', '', input.workDate, undefined, ['other/linked']);
+  assert.equal(result.commits.length, 1);
+});
+test('allowlist supports owner wildcards, "*" and an unset variable', () => {
+  assert.equal(githubModule(async () => {}, { DSR_GITHUB_ALLOWED_REPOS: 'team/*' }).isRepositoryAllowed('Team/anything'), true);
+  assert.equal(githubModule(async () => {}, { DSR_GITHUB_ALLOWED_REPOS: 'team/*' }).isRepositoryAllowed('other/app'), false);
+  assert.equal(githubModule(async () => {}, { DSR_GITHUB_ALLOWED_REPOS: '*' }).isRepositoryAllowed('other/app'), true);
+  assert.equal(githubModule(async () => {}, {}).isRepositoryAllowed('other/app'), true);
+});
 test('sensitive/generated files and truncated diffs mark evidence incomplete', async () => {
   const row = { sha, author: { login: 'alice' }, commit: { message: 'Update', committer: { date: '2026-09-21T10:00:00Z' } } };
   const client = githubModule(async (url) => url.includes('/commits?') ? [row] : url.includes('/commits/') ? { ...row, files: [{ filename: '.env', patch: 'SECRET=test', additions: 1, deletions: 0 }, { filename: 'src/large.ts', patch: 'x'.repeat(6000), additions: 10, deletions: 0 }] } : { default_branch: 'main' });
@@ -103,6 +115,8 @@ function reviewService({ stored = null, commits = [], changed = false, locked = 
     '@/database/mongodb/connect': { default: async () => {} },
     '@/database/mongodb/models/daily-update': { DailyUpdateModel: { findById: () => ({ lean: async () => { reads++; return changed && reads > 1 ? { ...dsr, reviewRevision: 'revision-2' } : dsr; } }) } },
     '@/database/mongodb/models/operations/dsr-ai-review': { DsrAiReviewModel: { findById: () => ({ lean: async () => stored }), updateOne: async (...args) => { saved.push(args); return { matchedCount: 1 }; }, findOneAndUpdate: () => ({ lean: async () => locked ? {} : null }) } },
+    '@/database/mongodb/models/project': { ProjectModel: { find: () => ({ lean: async () => [{ repositoryUrls: ['https://github.com/team/app'] }] }) } },
+    '../validation': validation,
     './github': { collectGithubEvidence: async () => ({ ...evidence, commits }) },
     './providers': { reviewConfiguration: () => ({ missing: [] }), assessWithProvider: async (provider) => { providerCalls++; if (outcomes?.[provider] === 'fail') throw new Error('Provider failure'); return { ...assessment, provider, model: 'test' }; } },
   });

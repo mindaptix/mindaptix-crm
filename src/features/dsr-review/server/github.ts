@@ -6,11 +6,25 @@ import { fetchJson } from "./http";
 type Commit = { sha: string; author?: { login?: string } | null; commit: { message: string; committer?: { date?: string } }; files?: { filename: string; additions: number; deletions: number; patch?: string }[] };
 const OMIT_FILE = /(^|\/)(\.env(?:\..*)?|[^/]*(?:secret|credential)[^/]*|(?:package|pnpm|yarn)[-.]lock[^/]*)$|\.(pem|key|p12|pfx|map)$|\.min\.(js|css)$/i;
 
-export async function collectGithubEvidence(repoUrl: string, username: string, branch: string, workDate: string, signal?: AbortSignal): Promise<GithubEvidence> {
+/**
+ * A repository may be reviewed when any of these hold:
+ * - DSR_GITHUB_ALLOWED_REPOS is unset/empty (no server-side restriction), or contains "*";
+ * - it is listed in DSR_GITHUB_ALLOWED_REPOS as "owner/repo", or its owner is listed as "owner/*";
+ * - it is linked to a CRM project (passed in as `linkedRepos`), so admins never need to edit env vars for project repos.
+ */
+export function isRepositoryAllowed(fullName: string, linkedRepos: string[] = []) {
+  const name = fullName.toLowerCase();
+  const owner = name.split("/")[0];
+  const configured = (process.env.DSR_GITHUB_ALLOWED_REPOS ?? "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
+  if (!configured.length || configured.includes("*")) return true;
+  if (configured.includes(name) || configured.includes(`${owner}/*`)) return true;
+  return linkedRepos.some((item) => item.toLowerCase() === name);
+}
+
+export async function collectGithubEvidence(repoUrl: string, username: string, branch: string, workDate: string, signal?: AbortSignal, linkedRepos: string[] = []): Promise<GithubEvidence> {
   const repo = parseGithubRepository(repoUrl);
   if (!repo || !validGithubUsername(username) || !validGithubBranch(branch)) throw new Error("DSR needs a valid repository, GitHub username and branch.");
-  const allowed = (process.env.DSR_GITHUB_ALLOWED_REPOS ?? "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
-  if (!allowed.includes(repo.fullName.toLowerCase())) throw new Error("Repository is not enabled for AI review. Add owner/repo to DSR_GITHUB_ALLOWED_REPOS on the server.");
+  if (!isRepositoryAllowed(repo.fullName, linkedRepos)) throw new Error(`Repository ${repo.fullName} is not enabled for AI review. Link it to a CRM project (Projects → repository URLs), or add it to DSR_GITHUB_ALLOWED_REPOS on the server.`);
   const headers: Record<string, string> = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const base = `https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`;

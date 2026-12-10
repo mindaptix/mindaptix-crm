@@ -9,7 +9,7 @@ In **DSR → employee report → AI evidence review**, an admin or super admin c
 Copy the DSR settings from the root `.env.example` into the deployment environment or an ignored `.env.local` file:
 
 - Kryvo API key (Settings → Kryvo AI, or `KRYVO_API_KEY`), plus optional `KRYVO_API_URL` / `KRYVO_MODEL`
-- `DSR_GITHUB_ALLOWED_REPOS`: comma-separated `owner/repository` names approved to share bounded diffs with Kryvo. Exact matching; no wildcard.
+- `DSR_GITHUB_ALLOWED_REPOS` (optional): extra comma-separated `owner/repository` names approved to share bounded diffs with Kryvo. Any repository linked to a CRM project (Projects → repository URLs) is approved automatically, so no env change is needed when a project gets a new repo. `owner/*` approves a whole account or organisation, `*` approves everything, and leaving the variable blank applies no restriction.
 - `GITHUB_TOKEN`: optional for public repositories; required for private ones. Prefer a fine-grained GitHub token restricted to approved repositories with Contents read permission.
 
 Keys are server-only. Never put them into `NEXT_PUBLIC_*`, client forms, commits or logs. Restart the app after configuring environment values. The feature fails clearly when credentials, model access or repository permissions are missing. It does not silently invent a score or bypass failed access checks.
