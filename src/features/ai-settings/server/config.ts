@@ -13,6 +13,13 @@ function readKey(value: string | undefined, encrypted: string | undefined) {
   return value ?? "";
 }
 
+/** GitHub token for reading private repos: Settings → Kryvo AI → GitHub token, else the GITHUB_TOKEN env var. */
+export async function getGithubToken() {
+  await connectDb();
+  const settings = await SettingModel.collection.findOne({ key: "company" }, { projection: { githubTokenEncrypted: 1 } }) as { githubTokenEncrypted?: string } | null;
+  return readKey(process.env.GITHUB_TOKEN, settings?.githubTokenEncrypted).trim();
+}
+
 export async function getAiRuntimeConfig() {
   await connectDb();
   // Read the raw settings document so a long-running development server cannot

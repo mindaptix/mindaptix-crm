@@ -33,7 +33,7 @@ async function dsrProjectRepos(dsr: { projectId?: string | null; userId: string 
   const projects = await ProjectModel.find(filter, { repositoryUrls: 1 }).lean();
   return projects.flatMap((project) => project.repositoryUrls ?? []).map((url) => parseGithubRepository(String(url).trim())?.url).filter((url): url is string => Boolean(url));
 }
-const MAX_REVIEW_REPOS = 8;
+const MAX_REVIEW_REPOS = 25;
 /** owner/repo names of every GitHub repository linked to a CRM project. These are approved for AI review automatically. */
 async function projectLinkedRepos() {
   const projects = await ProjectModel.find({ "repositoryUrls.0": { $exists: true } }, { repositoryUrls: 1 }).lean();
@@ -88,12 +88,12 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
     if (repoFailures.length) evidenceRows[0].warnings.push(...repoFailures.map((failure) => `Repository skipped. ${failure}`));
     const evidence = {
       repository: evidenceRows.map((row) => row.repository).join(", "),
-      branch: evidenceRows.map((row) => row.branch).join(", "),
+      branch: [...new Set(evidenceRows.map((row) => row.branch))].join(", "),
       author: dsr.githubUsername,
       workDate: dsr.workDate,
       commits: evidenceRows.flatMap((row) => row.commits),
       limited: evidenceRows.some((row) => row.limited),
-      warnings: evidenceRows.flatMap((row) => row.warnings),
+      warnings: [...new Set(evidenceRows.flatMap((row) => row.warnings))],
     };
     const assessments: ProviderAssessment[] = [];
     const warnings = [...evidence.warnings];

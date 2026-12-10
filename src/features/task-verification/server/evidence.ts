@@ -3,6 +3,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { parseGithubRepository, validGithubUsername } from "@/features/dsr-review/validation";
 import { fetchJson } from "@/features/dsr-review/server/http";
+import { getGithubToken } from "@/features/ai-settings/server/config";
 
 export type CommitEvidence = { sha: string; url: string; repository: string; author: string; message: string; committedAt: string; files: { filename: string; additions: number; deletions: number; patch: string }[] };
 export type UrlEvidence = { url: string; status: number; ok: boolean; title: string; description: string; text: string };
@@ -13,9 +14,10 @@ const MAX_REPOS = 3;
 const MAX_BRANCHES = 8;
 const MAX_DETAILED_COMMITS = 10;
 
-function githubHeaders() {
+async function githubHeaders() {
   const headers: Record<string, string> = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const token = await getGithubToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
 
@@ -24,7 +26,7 @@ function githubHeaders() {
  * eight other branches. Filtered to the employee's GitHub login when it is known from their DSRs.
  */
 export async function collectCommits(repoUrls: string[], username: string, since: Date, until: Date, signal: AbortSignal) {
-  const headers = githubHeaders();
+  const headers = await githubHeaders();
   const author = validGithubUsername(username) ? username : "";
   const warnings: string[] = [];
   const commits: CommitEvidence[] = [];

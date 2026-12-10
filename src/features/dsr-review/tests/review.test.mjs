@@ -41,7 +41,7 @@ test('assessment validation rejects invented citations, unsupported scores and u
   assert.equal(validation.validateAssessment({ ...assessment, coverage: 'insufficient_evidence' }, 'kryvo', 'model', [sha]).score, null);
 });
 function githubModule(fetchJson, env = { DSR_GITHUB_ALLOWED_REPOS: 'team/app', GITHUB_TOKEN: 'test-token' }) {
-  return load('src/features/dsr-review/server/github.ts', { '../validation': validation, './http': { fetchJson } }, { process: { env } });
+  return load('src/features/dsr-review/server/github.ts', { '../validation': validation, './http': { fetchJson }, '@/features/ai-settings/server/config': { getGithubToken: async () => env.GITHUB_TOKEN ?? '' } }, { process: { env } });
 }
 test('GitHub matching filters author and exact IST work date and only uses fixed API hosts', async () => {
   const calls = [];
@@ -57,7 +57,7 @@ test('GitHub matching filters author and exact IST work date and only uses fixed
   const result = await client.collectGithubEvidence(input.githubRepoUrl, 'alice', '', input.workDate);
   assert.equal(result.commits.length, 1);
   assert.equal(result.branch, 'main');
-  const query = new URL(calls[1]).searchParams;
+  const query = new URL(calls.find((url) => url.includes('/commits?'))).searchParams;
   assert.equal(query.get('author'), 'alice');
   assert.equal(query.get('since'), '2026-09-20T18:30:00.000Z');
 });
@@ -72,6 +72,22 @@ test('repositories linked to a CRM project are allowed without editing the env v
   const client = githubModule(async (url) => url.includes('/commits?') ? [row] : url.includes('/commits/') ? { ...row, files: evidence.commits[0].files } : { default_branch: 'main' });
   const result = await client.collectGithubEvidence('https://github.com/Other/Linked', 'alice', '', input.workDate, undefined, ['other/linked']);
   assert.equal(result.commits.length, 1);
+});
+test('commits on feature branches are found, not only on the default branch', async () => {
+  const row = { sha, author: { login: 'alice' }, commit: { message: 'Added validation', committer: { date: '2026-09-21T10:00:00Z' } } };
+  const client = githubModule(async (url) => {
+    if (url.includes('/branches')) return [{ name: 'main' }, { name: 'feature/login' }];
+    if (url.includes('/commits?')) return new URL(url).searchParams.get('sha') === 'feature/login' ? [row] : [];
+    if (url.includes('/commits/')) return { ...row, files: evidence.commits[0].files };
+    return { default_branch: 'main' };
+  });
+  const result = await client.collectGithubEvidence(input.githubRepoUrl, 'alice', '', input.workDate);
+  assert.equal(result.commits.length, 1);
+  assert.equal(result.branch, '2 branches');
+});
+test('a private repo without a token explains how to fix it', async () => {
+  const client = githubModule(async () => { throw new Error('Service access failed (404). Check API credentials and repository permissions.'); }, { DSR_GITHUB_ALLOWED_REPOS: 'team/app' });
+  await assert.rejects(client.collectGithubEvidence(input.githubRepoUrl, 'alice', '', input.workDate), /no GitHub token is set/);
 });
 test('allowlist supports owner wildcards, "*" and an unset variable', () => {
   assert.equal(githubModule(async () => {}, { DSR_GITHUB_ALLOWED_REPOS: 'team/*' }).isRepositoryAllowed('Team/anything'), true);

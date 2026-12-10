@@ -76,6 +76,8 @@ const settingSchema = new mongoose.Schema(
     kryvoApiUrl: { type: String, trim: true, maxlength: 300, default: "" },
     kryvoModel: { type: String, trim: true, maxlength: 120, default: "" },
     kryvoApiKeyEncrypted: { type: String, default: "" },
+    // GitHub token used to read private repos for DSR review and task verification (encrypted at rest).
+    githubTokenEncrypted: { type: String, default: "" },
   },
   baseSchemaOptions,
 );

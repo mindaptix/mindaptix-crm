@@ -1711,6 +1711,7 @@ export async function getSettingsPageData(session: AuthenticatedSession): Promis
     kryvoApiUrl: readString(toRecord(settings).kryvoApiUrl) || process.env.KRYVO_API_URL || DEFAULT_KRYVO_API_URL,
     kryvoModel: readString(toRecord(settings).kryvoModel) || process.env.KRYVO_MODEL || DEFAULT_KRYVO_MODEL,
     hasKryvoApiKey: Boolean(readString(toRecord(settings).kryvoApiKeyEncrypted) || process.env.KRYVO_API_KEY),
+    hasGithubToken: Boolean(readString(toRecord(settings).githubTokenEncrypted) || process.env.GITHUB_TOKEN),
     holidays: currentPolicyHolidays(mergeCompanyHolidays(holidays.map((h) => ({
       id: h._id.toString(),
       name: h.name,

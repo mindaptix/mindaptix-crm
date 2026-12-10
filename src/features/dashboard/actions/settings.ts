@@ -53,6 +53,9 @@ export async function updateKryvoSettings(
   const model = String(formData.get("kryvoModel") ?? "").trim();
   const apiKey = String(formData.get("kryvoApiKey") ?? "").trim();
   const clearKey = formData.get("clearKryvoApiKey") === "true";
+  const githubToken = String(formData.get("githubToken") ?? "").trim();
+  const clearGithubToken = formData.get("clearGithubToken") === "true";
+  if (githubToken && !/^[A-Za-z0-9_]{20,255}$/.test(githubToken)) return { error: "That doesn't look like a GitHub token (it should start with github_pat_ or ghp_)." };
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || url.length > 300) throw new Error();
@@ -65,6 +68,8 @@ export async function updateKryvoSettings(
   const update: Record<string, string | boolean> = { taskVerificationEnabled: enabled, kryvoApiUrl: url, kryvoModel: model };
   if (apiKey) update.kryvoApiKeyEncrypted = encryptApiKey(apiKey);
   else if (clearKey) update.kryvoApiKeyEncrypted = "";
+  if (githubToken) update.githubTokenEncrypted = encryptApiKey(githubToken);
+  else if (clearGithubToken) update.githubTokenEncrypted = "";
   await connectDb();
   // Raw collection write so a dev server holding an older Setting schema cannot drop the new fields.
   await SettingModel.collection.updateOne({ key: "company" }, { $set: update }, { upsert: true });
@@ -73,7 +78,7 @@ export async function updateKryvoSettings(
   await AuditLogModel.create({
     actorUserId: session.user.id, actorName: session.user.fullName, actorRole: session.user.role,
     action: "SETTINGS_UPDATED", targetName: "Kryvo task verification",
-    detail: `enabled=${enabled}, url=${url}, model=${model}, key=${apiKey ? "updated" : clearKey ? "removed" : "unchanged"}`,
+    detail: `enabled=${enabled}, url=${url}, model=${model}, key=${apiKey ? "updated" : clearKey ? "removed" : "unchanged"}, githubToken=${githubToken ? "updated" : clearGithubToken ? "removed" : "unchanged"}`,
     ipAddress: headerStore.get("x-forwarded-for") ?? "",
   });
   revalidatePath("/dashboard/settings");

@@ -668,6 +668,7 @@ export type SettingsPageData = {
   kryvoApiUrl: string;
   kryvoModel: string;
   hasKryvoApiKey: boolean;
+  hasGithubToken: boolean;
 };
 
 // ─── Salary & Payroll ───────────────────────────────────────────────────────
