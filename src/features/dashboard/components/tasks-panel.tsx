@@ -56,6 +56,7 @@ export function TasksPanel({ canAssign, canManageLifecycle = false, data, readOn
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [sortOrder, setSortOrder] = useState("NEWEST");
   const [labelFilter, setLabelFilter] = useState("ALL");
 
   const refreshView = useCallback(() => {
@@ -80,7 +81,7 @@ export function TasksPanel({ canAssign, canManageLifecycle = false, data, readOn
 
   const filteredTasks = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return data.tasks.filter((task) => {
+    const list = data.tasks.filter((task) => {
       const isActiveOverdue = task.isOverdue && !["COMPLETED", "CLOSED", "FAILED"].includes(task.status);
       if (statusFilter === "OVERDUE" && !isActiveOverdue) return false;
       if (statusFilter !== "ALL" && statusFilter !== "OVERDUE" && task.status !== statusFilter) return false;
@@ -90,7 +91,15 @@ export function TasksPanel({ canAssign, canManageLifecycle = false, data, readOn
       return [task.title, task.description, task.assignedUserName, task.assignedByName, task.labels.join(" ")]
         .join(" ").toLowerCase().includes(q);
     });
-  }, [data.tasks, labelFilter, priorityFilter, searchTerm, statusFilter]);
+    // Sort by deadline date (latest first by default); tasks without one go last.
+    const when = (task: (typeof data.tasks)[number]) => task.deadlineAt || task.dueDate || "";
+    const direction = sortOrder === "NEWEST" ? -1 : 1;
+    return [...list].sort((a, b) => {
+      const x = when(a), y = when(b);
+      if (!x || !y) return x ? -1 : y ? 1 : 0;
+      return x.localeCompare(y) * direction;
+    });
+  }, [data.tasks, labelFilter, priorityFilter, searchTerm, sortOrder, statusFilter]);
 
   const pending_count        = data.tasks.filter((t) => t.status === "PENDING").length;
   const inprogress_count     = data.tasks.filter((t) => t.status === "IN_PROGRESS").length;
@@ -163,6 +172,7 @@ export function TasksPanel({ canAssign, canManageLifecycle = false, data, readOn
             />
             <FilterPill label="Priority" value={priorityFilter} options={["ALL","LOW","MEDIUM","HIGH"]}               onChange={setPriorityFilter} />
             <FilterPill label="Label"    value={labelFilter}    options={["ALL",...data.labelOptions]}                onChange={setLabelFilter} />
+            <FilterPill label="Sort" value={sortOrder} options={["NEWEST","OLDEST"]} onChange={setSortOrder} labels={{ NEWEST: "Latest date first", OLDEST: "Oldest date first" }} />
           </div>
 
           <div className="hidden grid-cols-[minmax(260px,2fr)_150px_175px_130px_110px] gap-4 border-b border-slate-200 bg-slate-50 px-6 py-2.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-slate-500 lg:grid">
