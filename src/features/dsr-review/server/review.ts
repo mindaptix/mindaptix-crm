@@ -7,7 +7,6 @@ import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
 import type { AiReviewResult, DsrReviewInput, ProviderAssessment } from "../types";
 import { collectGithubEvidence } from "./github";
 import { assessWithProvider, reviewConfiguration } from "./providers";
-import { getAiRuntimeConfig } from "@/features/ai-settings/server/config";
 
 export class ReviewError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -69,14 +68,13 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
     const assessments: ProviderAssessment[] = [];
     const warnings = [...evidence.warnings];
     if (evidence.commits.length) {
-      const aiConfig = await getAiRuntimeConfig();
-      const providers = aiConfig.openai.key ? ["groq", "openai"] as const : ["groq"] as const;
+      const providers = ["kryvo"] as const;
       const outcomes = await Promise.allSettled(providers.map((provider) => assessWithProvider(provider, dsr, evidence, signal)));
       outcomes.forEach((outcome, index) => {
         if (outcome.status === "fulfilled") assessments.push(outcome.value);
         else warnings.push(`${providers[index]} assessment unavailable. Retry later or check the provider configuration.`);
       });
-      if (!assessments.length) throw new ReviewError("Groq did not return a valid assessment. Check the API key, model access and quota, then retry.", 502);
+      if (!assessments.length) throw new ReviewError("Kryvo did not return a valid assessment. Check the Kryvo API key in Settings, then retry.", 502);
     } else warnings.push("No attributed commits found for this author, branch and IST work date. This does not prove no work was done; no zero score was assigned.");
     if (assessments.length === 2 && assessments.every((row) => row.score !== null) && Math.abs(assessments[0].score! - assessments[1].score!) > 20) warnings.push("The two AI scores differ by more than 20 points. Admin review is needed to resolve the disagreement.");
     const result: AiReviewResult = {

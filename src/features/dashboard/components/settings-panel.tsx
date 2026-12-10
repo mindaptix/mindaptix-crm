@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, useActionState } from "react";
 import { createPortal } from "react-dom";
-import { updateAccountPassword, updateAccountProfile, updateAiSettings, updateBankDetails, updateKryvoSettings, updateCompanySettings, uploadProfilePhoto } from "@/features/dashboard/actions/settings";
+import { updateAccountPassword, updateAccountProfile, updateBankDetails, updateKryvoSettings, updateCompanySettings, uploadProfilePhoto } from "@/features/dashboard/actions/settings";
 import { addHoliday, deleteHoliday } from "@/features/dashboard/actions/holidays";
 import { Feedback } from "@/shared/ui/feedback";
 import { Button } from "@/shared/ui/button";
@@ -133,7 +133,6 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
       geoFenceEnabled: String(data.geoFenceEnabled ?? false),
     },
   });
-  const [aiSettingsState, aiSettingsAction, aiSettingsPending] = useActionState(updateAiSettings, {});
   const [kryvoState, kryvoAction, kryvoPending] = useActionState(updateKryvoSettings, {});
   const [passwordState, passwordAction, passwordPending] = useActionState(updateAccountPassword, INITIAL_PASSWORD_STATE);
   const [profileState, profileAction, profilePending] = useActionState(updateAccountProfile, {
@@ -600,40 +599,11 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
         <>
         {data.canManageAi ? (
           <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[0.85rem] border border-indigo-100 bg-indigo-50 text-indigo-600">
-                <svg fill="none" height="20" viewBox="0 0 24 24" width="20"><path d="M12 3a9 9 0 1 0 9 9" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8"/></svg>
-              </div>
-              <div>
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-indigo-600">AI workspace</p>
-                <h3 className="text-lg font-semibold leading-tight text-slate-950">Chatbot &amp; DSR Review Provider</h3>
-              </div>
-            </div>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">The chatbot provider answers the super-admin CRM Assistant (bottom-right chat) from live CRM data. Choose Kryvo to use the key saved in the Kryvo AI section below. When both keys are configured, DSR code verification uses Groq and OpenAI as separate evidence reviewers.</p>
-            <form action={aiSettingsAction} className="mt-5 space-y-4">
-              {aiSettingsState.error ? <Feedback>{aiSettingsState.error}</Feedback> : null}
-              {aiSettingsState.success ? <Feedback tone="success">{aiSettingsState.success}</Feedback> : null}
-              <div className="grid gap-4 md:grid-cols-3">
-                <label className="block"><span className="mb-2 block text-xs font-medium text-slate-700">Chatbot provider</span><select defaultValue={data.aiChatProvider} name="aiChatProvider" className="w-full rounded-md border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="KRYVO">Kryvo</option><option value="GROQ">Groq</option><option value="OPENAI">OpenAI</option></select></label>
-                <InputField defaultValue={data.groqChatModel} label="Groq Model" name="groqChatModel" placeholder="openai/gpt-oss-120b" />
-                <InputField defaultValue={data.openAiChatModel} label="OpenAI Model" name="openAiChatModel" placeholder="gpt-4o-mini" />
-              </div>
-              <div className="grid gap-4 md:grid-cols-2">
-                <label className="block"><span className="mb-2 block text-xs font-medium text-slate-700">Groq API key {data.hasGroqApiKey ? <span className="text-emerald-600">(configured)</span> : <span className="text-amber-600">(required for Groq)</span>}</span><input autoComplete="off" className="w-full rounded-md border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" name="groqApiKey" placeholder={data.hasGroqApiKey ? "Leave blank to keep current key" : "gsk_..."} type="password" /></label>
-                <label className="block"><span className="mb-2 block text-xs font-medium text-slate-700">OpenAI API key {data.hasOpenAiApiKey ? <span className="text-emerald-600">(configured)</span> : <span className="text-slate-400">(optional)</span>}</span><input autoComplete="off" className="w-full rounded-md border border-indigo-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" name="openAiApiKey" placeholder={data.hasOpenAiApiKey ? "Leave blank to keep current key" : "sk-..."} type="password" /></label>
-              </div>
-              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600"><label className="flex items-center gap-2"><input name="clearGroqApiKey" type="checkbox" value="true" /> Remove saved Groq key</label><label className="flex items-center gap-2"><input name="clearOpenAiApiKey" type="checkbox" value="true" /> Remove saved OpenAI key</label><span>Keys are encrypted at rest and are never displayed after saving.</span></div>
-              <Button className="sm:w-auto" disabled={aiSettingsPending} type="submit">{aiSettingsPending ? "Saving..." : "Save AI Settings"}</Button>
-            </form>
-          </section>
-        ) : null}
-        {data.canManageAi ? (
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div>
               <p className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-indigo-600">Kryvo AI</p>
               <h3 className="text-lg font-semibold leading-tight text-slate-950">Task Verification</h3>
             </div>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">When an employee requests closure of a task, Kryvo checks the linked GitHub commits, submitted proof and live links, then marks it Verified, Needs Review or Suspicious. Leave the API key empty if your Kryvo server does not need one.</p>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">When an employee requests closure of a task, Kryvo checks the linked GitHub commits, submitted proof and live links, then marks it Verified, Needs Review or Suspicious. Kryvo also powers the CRM Assistant chat and the DSR AI evidence review.</p>
             <form action={kryvoAction} className="mt-5 space-y-4">
               {kryvoState.error ? <Feedback>{kryvoState.error}</Feedback> : null}
               {kryvoState.success ? <Feedback tone="success">{kryvoState.success}</Feedback> : null}

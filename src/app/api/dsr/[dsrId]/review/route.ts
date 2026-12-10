@@ -1,3 +1,4 @@
+import { isSameRequestOrigin } from "@/shared/lib/same-origin";
 import { getCurrentSession } from "@/features/auth/lib/auth-session";
 import { getDsrReview, runDsrReview, ReviewError } from "@/features/dsr-review/server/review";
 
@@ -26,8 +27,7 @@ export async function GET(_request: Request, context: Context) {
 export async function POST(request: Request, context: Context) {
   try {
     const session = await authorize();
-    const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) throw new ReviewError("Cross-origin reviews are not allowed.", 403);
+    if (!isSameRequestOrigin(request)) throw new ReviewError("Cross-origin reviews are not allowed.", 403);
     let body: { confirmAuthor?: boolean; refresh?: boolean };
     try { body = await request.json(); } catch { throw new ReviewError("Invalid review request."); }
     if (!body || body.confirmAuthor !== true) throw new ReviewError("Confirm that the GitHub account belongs to this employee before reviewing.");

@@ -24,30 +24,29 @@ Output <=15 claims, <=12 limitations, summary <=1500 characters, claim <=500, ev
 
 export async function reviewConfiguration() {
   const config = await getAiRuntimeConfig();
-  const missing = config.groq.key ? [] : ["Groq API key"];
+  const missing = config.kryvo.key ? [] : ["Kryvo API key"];
   return { missing };
+}
+
+function extractJson(content: string) {
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(content);
+  const text = fenced ? fenced[1] : content;
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("Kryvo did not return a complete assessment.");
+  return JSON.parse(text.slice(start, end + 1));
 }
 
 export async function assessWithProvider(provider: ReviewProvider, input: DsrReviewInput, evidence: GithubEvidence, signal?: AbortSignal): Promise<ProviderAssessment> {
   const config = await getAiRuntimeConfig();
-  const key = provider === "groq" ? config.groq.key : config.openai.key;
-  if (!key) throw new Error(`${provider} API key is not configured.`);
-  const model = provider === "groq" ? config.groq.model : config.openai.model;
+  const { key, model, url } = config.kryvo;
+  if (!key) throw new Error("Kryvo API key is not configured.");
   const payload = JSON.stringify({ dsr: { workDate: input.workDate, summary: input.summary, accomplishments: input.accomplishments, blockers: input.blockers ?? "" }, evidence });
-  const headers = { "Content-Type": "application/json", Authorization: `Bearer ${key}` };
-  let content: string;
-  if (provider === "groq") {
-    const response = await fetchJson("https://api.groq.com/openai/v1/chat/completions", { method: "POST", headers, signal, body: JSON.stringify({ model, messages: [{ role: "system", content: instructions }, { role: "user", content: payload }], response_format: { type: "json_schema", json_schema: { name: "dsr_review", strict: true, schema } }, max_completion_tokens: 6000 }) }, 300_000, 75_000) as { choices?: { finish_reason?: string; message?: { content?: string; refusal?: string } }[] };
-    const choice = response.choices?.[0];
-    if (choice?.finish_reason !== "stop" || choice.message?.refusal || !choice.message?.content) throw new Error("Groq did not return a complete assessment.");
-    content = choice.message.content;
-  } else {
-    const response = await fetchJson("https://api.openai.com/v1/responses", { method: "POST", headers, signal, body: JSON.stringify({ model, store: false, instructions, input: [{ role: "user", content: [{ type: "input_text", text: payload }] }], text: { format: { type: "json_schema", name: "dsr_review", strict: true, schema } }, max_output_tokens: 6000 }) }, 300_000, 75_000) as { status?: string; output?: { type?: string; content?: { type?: string; text?: string }[] }[] };
-    if (response.status !== "completed") throw new Error("OpenAI did not return a complete assessment.");
-    content = (response.output ?? []).filter((item) => item.type === "message").flatMap((item) => item.content ?? []).filter((item) => item.type === "output_text").map((item) => item.text ?? "").join("");
-    if (!content) throw new Error("OpenAI returned no assessment or refused the request.");
-  }
-  const assessment = validateAssessment(JSON.parse(content), provider, model, evidence.commits.map((commit) => commit.sha));
+  const system = `${instructions}\nReply with ONLY one JSON object (no markdown, no prose) matching this JSON schema:\n${JSON.stringify(schema)}`;
+  const response = await fetchJson(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, signal, body: JSON.stringify({ ...(model ? { model } : {}), messages: [{ role: "system", content: system }, { role: "user", content: payload }], max_tokens: 6000, temperature: 0.1 }) }, 300_000, 120_000) as { choices?: { finish_reason?: string; message?: { content?: string } }[] };
+  const content = response.choices?.[0]?.message?.content;
+  if (!content) throw new Error("Kryvo did not return a complete assessment.");
+  const assessment = validateAssessment(extractJson(content), provider, model || "kryvo", evidence.commits.map((commit) => commit.sha));
   if (evidence.limited) { assessment.score = null; assessment.coverage = "insufficient_evidence"; }
   return assessment;
 }

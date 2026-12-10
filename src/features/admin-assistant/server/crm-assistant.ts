@@ -13,7 +13,7 @@ import { summarize } from "@/features/finance/calc";
 import { buildPaymentRows } from "@/features/payments/payment-rows";
 import { taskDeadline } from "@/features/tasks/deadline";
 import { formatIndiaDateKey } from "@/shared/lib/india-time";
-import { AI_PROVIDER_LABELS, chatCompletionsUrl, getAiRuntimeConfig } from "@/features/ai-settings/server/config";
+import { getAiRuntimeConfig } from "@/features/ai-settings/server/config";
 import { findMentionedEmployee, inferDsrDateRange } from "../query";
 import { detectTopics, findMentionedClients, type CrmTopic } from "../topics";
 
@@ -68,8 +68,8 @@ export async function answerCrmQuestion(session: AuthenticatedSession, question:
   const history = sanitizeHistory(rawHistory);
 
   const aiConfig = await getAiRuntimeConfig();
-  const providerLabel = AI_PROVIDER_LABELS[aiConfig.provider];
-  const selected = aiConfig[aiConfig.provider];
+  const providerLabel = "Kryvo";
+  const selected = aiConfig.kryvo;
   if (!selected.key) throw new AssistantError(`Add a ${providerLabel} API key in Settings to use the CRM Assistant.`, 503);
 
   // Topic + name detection also looks at the previous user turn so follow-ups ("aur uske payments?") keep context.
@@ -257,13 +257,12 @@ export async function answerCrmQuestion(session: AuthenticatedSession, question:
   ];
   const body: Record<string, unknown> = { messages, temperature: 0.2 };
   if (selected.model) body.model = selected.model;
-  if (aiConfig.provider === "kryvo") body.max_tokens = 1500;
-  else body.max_completion_tokens = 1500;
+  body.max_tokens = 1500;
 
   let response: { choices?: Array<{ message?: { content?: string } }> };
   let res: Response;
   try {
-    res = await fetch(chatCompletionsUrl(aiConfig.provider, aiConfig.kryvo.url), {
+    res = await fetch(selected.url, {
       method: "POST",
       redirect: "error",
       cache: "no-store",

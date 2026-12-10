@@ -664,15 +664,10 @@ export type SettingsPageData = {
   officeLongitude: number | null;
   geoFenceRadiusMeters: number;
   geoFenceEnabled: boolean;
-  aiChatProvider: "GROQ" | "OPENAI" | "KRYVO";
   taskVerificationEnabled: boolean;
   kryvoApiUrl: string;
   kryvoModel: string;
   hasKryvoApiKey: boolean;
-  groqChatModel: string;
-  openAiChatModel: string;
-  hasGroqApiKey: boolean;
-  hasOpenAiApiKey: boolean;
 };
 
 // ─── Salary & Payroll ───────────────────────────────────────────────────────

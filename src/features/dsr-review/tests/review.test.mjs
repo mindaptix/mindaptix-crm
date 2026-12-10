@@ -34,11 +34,11 @@ test('IST date window correctly crosses UTC dates and rejects impossible dates',
   assert.throws(() => validation.workDateWindow('2026-02-30'));
 });
 test('assessment validation rejects invented citations, unsupported scores and unsupported claims', () => {
-  assert.equal(validation.validateAssessment(assessment, 'groq', 'model', [sha]).score, 80);
-  assert.throws(() => validation.validateAssessment({ ...assessment, score: 101 }, 'groq', 'model', [sha]));
-  assert.throws(() => validation.validateAssessment(assessment, 'groq', 'model', []));
-  assert.throws(() => validation.validateAssessment({ ...assessment, claims: [{ ...assessment.claims[0], commitShas: [] }] }, 'groq', 'model', [sha]));
-  assert.equal(validation.validateAssessment({ ...assessment, coverage: 'insufficient_evidence' }, 'groq', 'model', [sha]).score, null);
+  assert.equal(validation.validateAssessment(assessment, 'kryvo', 'model', [sha]).score, 80);
+  assert.throws(() => validation.validateAssessment({ ...assessment, score: 101 }, 'kryvo', 'model', [sha]));
+  assert.throws(() => validation.validateAssessment(assessment, 'kryvo', 'model', []));
+  assert.throws(() => validation.validateAssessment({ ...assessment, claims: [{ ...assessment.claims[0], commitShas: [] }] }, 'kryvo', 'model', [sha]));
+  assert.equal(validation.validateAssessment({ ...assessment, coverage: 'insufficient_evidence' }, 'kryvo', 'model', [sha]).score, null);
 });
 function githubModule(fetchJson, env = { DSR_GITHUB_ALLOWED_REPOS: 'team/app', GITHUB_TOKEN: 'test-token' }) {
   return load('src/features/dsr-review/server/github.ts', { '../validation': validation, './http': { fetchJson } }, { process: { env } });
@@ -76,26 +76,22 @@ test('sensitive/generated files and truncated diffs mark evidence incomplete', a
   assert.equal(result.commits[0].files[0].patch.length, 4000);
 });
 function providers(fetchJson) {
-  return load('src/features/dsr-review/server/providers.ts', { '../validation': validation, './http': { fetchJson }, '@/features/ai-settings/server/config': { getAiRuntimeConfig: async () => ({ groq: { key: 'groq-test', model: 'groq-test-model' }, openai: { key: 'openai-test', model: 'openai-test-model' } }) } }, { process: { env: { OPENAI_API_KEY: 'openai-test', GROQ_API_KEY: 'groq-test' } } });
+  return load('src/features/dsr-review/server/providers.ts', { '../validation': validation, './http': { fetchJson }, '@/features/ai-settings/server/config': { getAiRuntimeConfig: async () => ({ kryvo: { key: 'kryvo-test', model: 'kryvo', url: 'https://kryvo.test/v1/chat/completions' } }) } }, { process: { env: {} } });
 }
-test('both providers use structured output; OpenAI storage disabled; limited evidence has no score', async () => {
+test('Kryvo review parses JSON (even fenced) and limited evidence has no score', async () => {
   const client = providers(async (url, options) => {
     const body = JSON.parse(options.body);
+    assert.equal(url, 'https://kryvo.test/v1/chat/completions');
+    assert.equal(options.headers.Authorization, 'Bearer kryvo-test');
     assert.equal(body.tools, undefined);
-    if (url.includes('api.openai.com')) {
-      assert.equal(body.store, false);
-      assert.equal(body.text.format.strict, true);
-      return { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(assessment) }] }] };
-    }
-    assert.equal(body.response_format.json_schema.strict, true);
-    return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(assessment) } }] };
+    return { choices: [{ finish_reason: 'stop', message: { content: '```json\n' + JSON.stringify(assessment) + '\n```' } }] };
   });
-  assert.equal((await client.assessWithProvider('openai', input, evidence)).score, 80);
-  assert.equal((await client.assessWithProvider('groq', input, { ...evidence, limited: true })).score, null);
+  assert.equal((await client.assessWithProvider('kryvo', input, evidence)).score, 80);
+  assert.equal((await client.assessWithProvider('kryvo', input, { ...evidence, limited: true })).score, null);
 });
 test('incomplete model output is rejected rather than displaying a fabricated score', async () => {
-  const client = providers(async () => ({ status: 'incomplete', output: [] }));
-  await assert.rejects(client.assessWithProvider('openai', input, evidence), /complete assessment/);
+  const client = providers(async () => ({ choices: [] }));
+  await assert.rejects(client.assessWithProvider('kryvo', input, evidence), /complete assessment/);
 });
 function reviewService({ stored = null, commits = [], changed = false, locked = true, outcomes } = {}) {
   const saved = [];
@@ -109,7 +105,6 @@ function reviewService({ stored = null, commits = [], changed = false, locked = 
     '@/database/mongodb/models/operations/dsr-ai-review': { DsrAiReviewModel: { findById: () => ({ lean: async () => stored }), updateOne: async (...args) => { saved.push(args); return { matchedCount: 1 }; }, findOneAndUpdate: () => ({ lean: async () => locked ? {} : null }) } },
     './github': { collectGithubEvidence: async () => ({ ...evidence, commits }) },
     './providers': { reviewConfiguration: () => ({ missing: [] }), assessWithProvider: async (provider) => { providerCalls++; if (outcomes?.[provider] === 'fail') throw new Error('Provider failure'); return { ...assessment, provider, model: 'test' }; } },
-    '@/features/ai-settings/server/config': { getAiRuntimeConfig: async () => ({ openai: { key: '', model: 'openai-test' }, groq: { key: 'groq-test', model: 'groq-test' } }) },
   });
   return { ...service, saved, dsr, providerCalls: () => providerCalls };
 }
@@ -133,9 +128,9 @@ test('busy review locks prevent duplicate provider requests', async () => {
   await assert.rejects(service.runDsrReview(admin, dsrId, false), /already running/);
   assert.equal(service.providerCalls(), 0);
 });
-test('a Groq-only review does not invent a score when Groq fails', async () => {
-  const service = reviewService({ commits: evidence.commits, outcomes: { groq: 'fail' } });
-  await assert.rejects(service.runDsrReview(admin, dsrId, false), /Groq did not return a valid assessment/);
+test('a review does not invent a score when Kryvo fails', async () => {
+  const service = reviewService({ commits: evidence.commits, outcomes: { kryvo: 'fail' } });
+  await assert.rejects(service.runDsrReview(admin, dsrId, false), /Kryvo did not return a valid assessment/);
   assert.equal(service.providerCalls(), 1);
 });
 test('stored review from an older DSR revision is not shown', async () => {
@@ -167,7 +162,7 @@ test('API rejects employees, unauthenticated access, missing author confirmation
 
 
 test('positive scores without any supported claim are rejected', () => {
-  assert.throws(() => validation.validateAssessment({ ...assessment, claims: [] }, 'openai', 'model', [sha]), /supporting commit/);
+  assert.throws(() => validation.validateAssessment({ ...assessment, claims: [] }, 'kryvo', 'model', [sha]), /supporting commit/);
 });
 test('HTTP layer rejects redirects, rate limits and oversized responses', async () => {
   const client = load('src/features/dsr-review/server/http.ts', {}, { fetch: async (_url, options) => {

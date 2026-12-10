@@ -1,4 +1,4 @@
-export type ReviewProvider = "groq" | "openai";
+export type ReviewProvider = "kryvo";
 export type ClaimAssessment = {
   claim: string;
   assessment: "supported" | "partial" | "not_evidenced";

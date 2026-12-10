@@ -132,7 +132,7 @@ function EmployeeDsrPanel({ data }: { data: Extract<DsrPageData, { mode: "employ
                 <DsrField label="Your GitHub username" name="githubUsername" placeholder="Your commit author username" defaultValue={state.values?.githubUsername} required={false} />
                 <DsrField label="Branch (optional)" name="githubBranch" placeholder="Default branch if blank" defaultValue={state.values?.githubBranch} required={false} />
               </div>
-              <p className="mt-3 text-xs leading-5 text-slate-500">GitHub evidence lets the admin compare this DSR with your commits across all listed repositories on the work date (IST). Bounded code diffs from approved repositories are sent to Groq for an evidence-alignment review.</p>
+              <p className="mt-3 text-xs leading-5 text-slate-500">GitHub evidence lets the admin compare this DSR with your commits across all listed repositories on the work date (IST). Bounded code diffs from approved repositories are sent to Kryvo for an evidence-alignment review.</p>
             </div>
 
             {/* Summary */}
