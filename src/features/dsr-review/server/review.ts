@@ -24,6 +24,16 @@ async function loadDsr(session: AuthenticatedSession, id: string) {
   if (!dsr) throw new ReviewError("DSR not found.", 404);
   return dsr;
 }
+/**
+ * Repositories of the project this DSR belongs to (or, without a project, every active project the employee is assigned to).
+ * A project can have several repos (app, backend, admin), so all of them are checked on the default branch.
+ */
+async function dsrProjectRepos(dsr: { projectId?: string | null; userId: string }) {
+  const filter = dsr.projectId && /^[a-f\d]{24}$/i.test(dsr.projectId) ? { _id: dsr.projectId } : { assignedUserIds: dsr.userId, archivedAt: null };
+  const projects = await ProjectModel.find(filter, { repositoryUrls: 1 }).lean();
+  return projects.flatMap((project) => project.repositoryUrls ?? []).map((url) => parseGithubRepository(String(url).trim())?.url).filter((url): url is string => Boolean(url));
+}
+const MAX_REVIEW_REPOS = 8;
 /** owner/repo names of every GitHub repository linked to a CRM project. These are approved for AI review automatically. */
 async function projectLinkedRepos() {
   const projects = await ProjectModel.find({ "repositoryUrls.0": { $exists: true } }, { repositoryUrls: 1 }).lean();
@@ -44,8 +54,15 @@ export async function getDsrReview(session: AuthenticatedSession, id: string) {
 export async function runDsrReview(session: AuthenticatedSession, id: string, refresh: boolean): Promise<AiReviewResult> {
   const dsr = await loadDsr(session, id);
   const hash = sourceHash(dsr);
-  const repositoryUrls = dsr.githubRepoUrls?.length ? dsr.githubRepoUrls : (dsr.githubRepoUrl ? [dsr.githubRepoUrl] : []);
-  if (!repositoryUrls.length || !dsr.githubUsername) throw new ReviewError("This DSR has no repository or GitHub username. Ask the employee to update it.");
+  const submittedUrls = dsr.githubRepoUrls?.length ? dsr.githubRepoUrls : (dsr.githubRepoUrl ? [dsr.githubRepoUrl] : []);
+  if (!dsr.githubUsername) throw new ReviewError("This DSR has no GitHub username. Ask the employee to update it.");
+  await connectDb();
+  // Employee-submitted repos use the DSR branch; the project's other linked repos are checked on their default branch.
+  const targets = new Map<string, { url: string; branch: string }>();
+  for (const url of submittedUrls) { const repo = parseGithubRepository(String(url).trim()); if (repo) targets.set(repo.fullName.toLowerCase(), { url: repo.url, branch: dsr.githubBranch ?? "" }); }
+  for (const url of await dsrProjectRepos(dsr)) { const repo = parseGithubRepository(url)!; if (!targets.has(repo.fullName.toLowerCase())) targets.set(repo.fullName.toLowerCase(), { url: repo.url, branch: "" }); }
+  const repositories = [...targets.values()].slice(0, MAX_REVIEW_REPOS);
+  if (!repositories.length) throw new ReviewError("This DSR has no repository and its project has no linked GitHub repos. Link the repos to the project or ask the employee to add one.");
   const missing = (await reviewConfiguration()).missing;
   if (missing.length) throw new ReviewError(`Configure ${missing.join(" and ")} on the server before running a review.`, 503);
   try { await DsrAiReviewModel.updateOne({ _id: id }, { $setOnInsert: { status: "idle" } }, { upsert: true }); }
@@ -63,7 +80,12 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
   try {
     const signal = AbortSignal.timeout(150_000);
     const linkedRepos = await projectLinkedRepos();
-    const evidenceRows = await Promise.all(repositoryUrls.map((repoUrl) => collectGithubEvidence(repoUrl, dsr.githubUsername, dsr.githubBranch ?? "", dsr.workDate, signal, linkedRepos)));
+    const settled = await Promise.allSettled(repositories.map((target) => collectGithubEvidence(target.url, dsr.githubUsername, target.branch, dsr.workDate, signal, linkedRepos)));
+    const evidenceRows = settled.flatMap((outcome) => outcome.status === "fulfilled" ? [outcome.value] : []);
+    const repoFailures = settled.flatMap((outcome, index) => outcome.status === "rejected" ? [`${parseGithubRepository(repositories[index].url)?.fullName}: ${outcome.reason instanceof Error ? outcome.reason.message : "could not be read"}`] : []);
+    if (!evidenceRows.length) throw (settled[0] as PromiseRejectedResult).reason;
+    if (targets.size > repositories.length) evidenceRows[0].warnings.push(`Only the first ${MAX_REVIEW_REPOS} of ${targets.size} linked repositories were checked.`);
+    if (repoFailures.length) evidenceRows[0].warnings.push(...repoFailures.map((failure) => `Repository skipped. ${failure}`));
     const evidence = {
       repository: evidenceRows.map((row) => row.repository).join(", "),
       branch: evidenceRows.map((row) => row.branch).join(", "),
