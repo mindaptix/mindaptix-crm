@@ -15,7 +15,7 @@ export default async function DashboardPage() {
   if (!session) return null;
   if (session.user.role === "SUPER_ADMIN" && !session.impersonator) {
     const [work, ceo] = await Promise.all([getCurrentWork(session), getCeoHomeData(session)]);
-    return <><CeoHome data={ceo} name={session.user.fullName} work={work} /><CurrentWorkDashboard work={work} /></>;
+    return <><CeoHome data={ceo} name={session.user.fullName} work={work} /><CurrentWorkDashboard belowCeoHome work={work} /></>;
   }
   if (session.user.role === "SUPER_ADMIN" || session.user.role === "MANAGER") {
     return <CurrentWorkDashboard work={await getCurrentWork(session)} />;

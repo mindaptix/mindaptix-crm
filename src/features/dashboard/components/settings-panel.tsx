@@ -263,7 +263,7 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
                 />
               </button>
             ) : (
-              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[linear-gradient(135deg,#1d4ed8_0%,#0f172a_100%)] text-2xl font-bold tracking-wide text-white shadow-[0_8px_32px_rgba(29,78,216,0.36)] ring-4 ring-white">
+              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#0073ea] text-2xl font-bold tracking-wide text-white shadow-[0_8px_32px_rgba(29,78,216,0.36)] ring-4 ring-white">
                 {initials}
               </div>
             )}

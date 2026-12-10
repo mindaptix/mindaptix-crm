@@ -94,7 +94,7 @@ export function DashboardTasks({ tasks, userName }: { tasks: DashboardTask[]; us
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.06)]" aria-label="Your work for today">
-      <header className="border-b border-slate-200 bg-gradient-to-br from-slate-50 via-white to-violet-50/60 px-5 py-6 sm:px-7">
+      <header className="border-b border-slate-200 bg-white px-5 py-6 sm:px-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-600">{now ? todayLabel(now) : "Today"}</p>

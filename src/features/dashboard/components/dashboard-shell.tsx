@@ -35,8 +35,7 @@ export function DashboardShell({ children, session, employeeSessionControl, admi
   useLayoutEffect(() => {
     routerRef.current = router;
   });
-  const desktopSidebarClasses =
-    "lg:sticky lg:top-0 lg:h-screen lg:self-start lg:translate-x-0 lg:overflow-hidden lg:rounded-none lg:border-r lg:border-slate-800/50 lg:shadow-none";
+  const desktopSidebarClasses = "lg:sticky lg:top-0 lg:h-screen lg:self-start lg:translate-x-0";
   const activePathname = hasHydrated ? pathname : "";
   const showSidebarOverlay = hasHydrated && isSidebarOpen;
   const refreshDashboardView = useCallback((force = false) => {
@@ -94,36 +93,35 @@ export function DashboardShell({ children, session, employeeSessionControl, admi
   }, [refreshDashboardView]);
 
   return (
-    <main className="crm-app relative min-h-screen overflow-x-hidden bg-[#f4f7fb] text-slate-900 lg:h-screen lg:overflow-hidden">
-      <div className="relative mx-auto flex min-h-screen max-w-[1680px] gap-4 px-1 py-1 sm:px-3 sm:py-3 lg:h-screen lg:max-w-none lg:gap-0 lg:px-0 lg:py-0">
+    <main className="crm-app relative min-h-screen overflow-x-hidden bg-[var(--background)] text-slate-900 lg:h-screen lg:overflow-hidden">
+      <div className="relative flex min-h-screen lg:h-screen">
         <aside
-          className={`crm-sidebar fixed inset-y-0 left-0 z-40 flex h-screen w-[280px] flex-col overflow-hidden border-r border-white/10 bg-[linear-gradient(180deg,#061227_0%,#0b1730_30%,#0b2040_68%,#0a4e87_100%)] px-4 py-4 text-white shadow-[28px_0_80px_rgba(2,6,23,0.3)] transition duration-300 lg:w-[280px] lg:px-5 lg:py-5 ${desktopSidebarClasses} ${
+          className={`crm-sidebar fixed inset-y-0 left-0 z-40 flex h-screen w-[264px] flex-col overflow-hidden border-r border-[var(--line)] bg-white px-3 py-3 text-slate-700 shadow-[12px_0_40px_rgba(15,23,42,0.12)] transition duration-300 lg:shadow-none ${desktopSidebarClasses} ${
             isSidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-          <div className="crm-brand shrink-0 rounded-[1.25rem] border border-white/10 bg-[linear-gradient(180deg,rgba(11,28,53,0.98)_0%,rgba(10,54,94,0.94)_100%)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_36px_rgba(2,12,27,0.24)]">
-            <div className="flex items-center gap-2.5">
-              <div className="overflow-hidden rounded-xl shadow-[0_12px_24px_rgba(16,185,129,0.24)]">
-                <Image alt="Mindaptix logo" className="h-11 w-11 object-cover object-[center_34%]" height={44} src="/3.png" width={44} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="whitespace-nowrap text-[1.05rem] font-semibold leading-tight text-white">Mindaptix CRM</h2>
-              </div>
+          <div className="crm-brand flex shrink-0 items-center gap-2.5 px-2 pb-3 pt-1">
+            <div className="overflow-hidden rounded-lg">
+              <Image alt="Mindaptix logo" className="h-9 w-9 object-cover object-[center_34%]" height={36} src="/3.png" width={36} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-[0.98rem] font-semibold leading-tight text-slate-900">Mindaptix CRM</h2>
+              <p className="truncate text-[0.7rem] text-slate-500">{getDisplayRoleLabel(session.user.role)} workspace</p>
             </div>
           </div>
 
-          <nav className="mt-4 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <nav className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--line)] pr-0.5 pt-2 thin-scrollbar">
             {NAV_GROUPS.map((group) => {
               const groupItems = navItems.filter((item) => group.keys.includes(item.key));
               if (groupItems.length === 0) return null;
               return (
-                <div key={group.label ?? "main"} className="mb-2">
+                <div key={group.label ?? "main"} className="mb-1.5">
                   {group.label ? (
-                    <p className="mb-1 mt-3 px-3 text-[0.6rem] font-bold uppercase tracking-[0.3em] text-white/30">
+                    <p className="mb-0.5 mt-2.5 px-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-slate-400">
                       {group.label}
                     </p>
                   ) : null}
-                  <div className="space-y-0.5">
+                  <div className="space-y-px">
                     {groupItems.map((item) => {
                       const active = isItemActive(activePathname, item);
                       const itemLabel = session.user.role === "SALES" && item.key === "employees"
@@ -133,27 +131,18 @@ export function DashboardShell({ children, session, employeeSessionControl, admi
                           : item.label;
                       return (
                         <Link
-                          className={`group flex w-full items-center gap-3 rounded-[1.2rem] px-3 py-2.5 transition-all duration-150 ${
-                            active
-                              ? "crm-nav-active bg-white text-slate-900 shadow-[0_8px_24px_rgba(255,255,255,0.12)]"
-                              : "text-slate-200/92 hover:bg-white/10 hover:text-white"
+                          aria-current={active ? "page" : undefined}
+                          className={`group flex w-full items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[0.875rem] transition-colors duration-100 ${
+                            active ? "crm-nav-active bg-[#dcebff] font-semibold text-[#0060c2]" : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                           }`}
                           href={item.href}
                           key={item.key}
                           onClick={() => setIsSidebarOpen(false)}
                         >
-                          <span
-                            className={`grid h-9 w-9 shrink-0 place-items-center rounded-[0.85rem] border transition-all duration-150 ${
-                              active
-                                ? "border-blue-100 bg-blue-50 text-blue-600"
-                                : "border-white/10 bg-white/6 text-white/80 group-hover:border-white/20 group-hover:bg-white/12 group-hover:text-white"
-                            }`}
-                          >
+                          <span className={`grid h-5 w-5 shrink-0 place-items-center [&_svg]:h-[18px] [&_svg]:w-[18px] ${active ? "text-[#0073ea]" : "text-slate-400 group-hover:text-slate-600"}`}>
                             {getMenuIcon(item.key)}
                           </span>
-                          <span className={`truncate text-[0.95rem] font-semibold tracking-[-0.01em] ${active ? "text-slate-900" : "text-slate-100/90"}`}>
-                            {itemLabel}
-                          </span>
+                          <span className="truncate">{itemLabel}</span>
                         </Link>
                       );
                     })}
@@ -165,28 +154,21 @@ export function DashboardShell({ children, session, employeeSessionControl, admi
 
           {employeeSessionControl}
 
-          <div className="crm-account mt-3 shrink-0 overflow-hidden rounded-[1.45rem] border border-white/10 bg-[linear-gradient(145deg,rgba(15,35,65,0.95)_0%,rgba(10,50,90,0.92)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_-8px_24px_rgba(0,0,0,0.2)]">
-            <div className="flex items-center gap-3 px-3.5 pt-3.5">
+          <div className="crm-account mt-2 shrink-0 rounded-lg border border-[var(--line)] bg-slate-50/70">
+            <div className="flex items-center gap-2.5 px-3 pt-3">
               {session.user.profilePhotoUrl ? (
-                <Image
-                  alt={session.user.fullName}
-                  className="h-10 w-10 shrink-0 rounded-[0.85rem] object-cover shadow-[0_8px_20px_rgba(29,78,216,0.4)]"
-                  height={40}
-                  src={session.user.profilePhotoUrl}
-                  width={40}
-                />
+                <Image alt={session.user.fullName} className="h-9 w-9 shrink-0 rounded-full object-cover" height={36} src={session.user.profilePhotoUrl} width={36} />
               ) : (
-                <div className="crm-avatar flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.85rem] bg-[linear-gradient(135deg,#1d4ed8,#0f172a)] text-sm font-bold text-white shadow-[0_8px_20px_rgba(29,78,216,0.4)]">
+                <div className="crm-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0073ea] text-xs font-semibold text-white">
                   {session.user.fullName.trim().split(" ").filter(Boolean).slice(0, 2).map((p: string) => p[0]).join("").toUpperCase()}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">{session.user.fullName}</p>
-                <p className="mt-0.5 truncate text-xs text-blue-200/70">{getDisplayRoleLabel(session.user.role)}</p>
+                <p className="truncate text-sm font-semibold text-slate-900">{session.user.fullName}</p>
+                <p className="truncate text-[0.7rem] text-slate-500">{session.user.email}</p>
               </div>
             </div>
-            <p className="mt-2 break-all px-3.5 text-[0.68rem] text-blue-100/50">{session.user.email}</p>
-            <div className="mt-3 border-t border-white/8 px-3 pb-3 pt-2.5">
+            <div className="mt-2.5 border-t border-[var(--line)] px-3 pb-2.5 pt-2">
               <LogoutControl employeePolicy={session.user.role === "EMPLOYEE"} />
             </div>
           </div>
@@ -201,13 +183,13 @@ export function DashboardShell({ children, session, employeeSessionControl, admi
           />
         ) : null}
 
-        <section className="relative z-10 flex min-w-0 flex-1 flex-col lg:h-screen lg:overflow-y-auto lg:px-4 lg:py-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <div className="min-h-screen shrink-0 bg-white lg:min-h-[calc(100dvh-2rem)] lg:rounded-4xl lg:border lg:border-slate-200/80 lg:shadow-[0_16px_40px_rgba(15,23,42,0.06)]">
-            <header className="border-b border-slate-100 px-4 py-3 sm:px-7">
+        <section className="relative z-10 flex min-w-0 flex-1 flex-col lg:h-screen lg:overflow-y-auto lg:p-3 lg:pl-3 thin-scrollbar">
+          <div className="crm-content min-h-screen shrink-0 bg-white lg:min-h-[calc(100dvh-1.5rem)] lg:rounded-xl lg:border lg:border-[var(--line)] lg:shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-white/95 px-3 py-3 backdrop-blur sm:px-7 lg:rounded-t-xl">
               <div className="flex items-center gap-3">
                 <button
                   aria-label="Open sidebar"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[0.9rem] border border-slate-200 bg-white text-slate-700 shadow-[0_8px_20px_rgba(15,23,42,0.07)] lg:hidden"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-slate-700 lg:hidden"
                   onClick={() => setIsSidebarOpen(true)}
                   type="button"
                 >
@@ -254,10 +236,10 @@ function ActivePageTitle({
 
   return (
     <div className="flex items-center gap-2.5">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[0.7rem] border border-blue-100 bg-blue-50 text-blue-600">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#dcebff] text-[#0073ea] [&_svg]:h-[18px] [&_svg]:w-[18px]">
         {icon}
       </span>
-      <span className="text-base font-semibold text-slate-900">{label}</span>
+      <p className="truncate text-lg font-semibold tracking-tight text-slate-900">{label}</p>
     </div>
   );
 }
@@ -271,7 +253,7 @@ function TodayBadge() {
     year: "numeric",
   });
   return (
-    <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-500">
+    <span className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-500">
       {label}
     </span>
   );
@@ -304,8 +286,9 @@ function isItemActive(pathname: string, item: DashboardNavItem) {
   if (item.href === "/dashboard") {
     return pathname === item.href;
   }
-
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  // Tasks opens on the board, but the table view lives at /dashboard/tasks.
+  const base = item.key === "tasks" ? "/dashboard/tasks" : item.href;
+  return pathname === base || pathname.startsWith(`${base}/`);
 }
 
 function getMenuIcon(key: DashboardNavKey) {

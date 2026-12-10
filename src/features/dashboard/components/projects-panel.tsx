@@ -659,7 +659,7 @@ function CreateModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="relative shrink-0 overflow-hidden bg-[linear-gradient(135deg,#1d4ed8_0%,#0f172a_100%)] px-6 pb-5 pt-6">
+        <div className="relative shrink-0 overflow-hidden bg-[#0073ea] px-6 pb-5 pt-6">
           <button
             aria-label="Close"
             className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/20 text-white transition hover:bg-white/30"

@@ -10,7 +10,11 @@ import { formatTaskDeadline } from "@/features/tasks/deadline";
 
 const linkStyle = "font-medium text-blue-700 hover:underline";
 
-export function CurrentWorkDashboard({ work }: { work: CurrentWork }) {
+/**
+ * `belowCeoHome` hides the header, KPI tiles and the overdue / missing-DSR panels,
+ * because the CEO home right above already shows the same numbers and alerts.
+ */
+export function CurrentWorkDashboard({ work, belowCeoHome = false }: { work: CurrentWork; belowCeoHome?: boolean }) {
   const router = useRouter();
   useEffect(() => {
     const timer = window.setInterval(() => { if (!document.hidden) router.refresh(); }, 60_000);
@@ -28,21 +32,21 @@ export function CurrentWorkDashboard({ work }: { work: CurrentWork }) {
   return (
     <div className="space-y-6 px-3 pb-8 pt-3 sm:px-7 sm:pt-6">
       {work.assignedTasks.length > 0 && <DashboardTasks tasks={work.assignedTasks} />}
-      <header className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-violet-50 to-emerald-50 p-5 sm:p-6">
+      {belowCeoHome ? null : <><header className="rounded-2xl border border-indigo-100 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">CEO workspace · {work.today}</p><h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">Company delivery snapshot</h1><p className="mt-2 text-sm text-slate-600">The team&apos;s nearest deadlines, delivery risks and operating capacity.</p></div>
         <div className="flex gap-2"><Link href="/dashboard/reports" className="rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">View reports</Link><Link href="/dashboard/tasks" className="rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">Assign task</Link></div>
         </div>
       </header>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[{ label: "Projects in delivery", value: work.projects.length, detail: "Active projects with current owners", tone: "text-indigo-700", surface: "border-indigo-100 bg-indigo-50/70" }, { label: "Team available", value: `${work.insights.checkedIn}/${work.people.length}`, detail: `${work.insights.onLeave} on leave · ${work.insights.unchecked} not checked in`, tone: "text-emerald-700", surface: "border-emerald-100 bg-emerald-50/70" }, { label: "Work at risk", value: work.insights.overdueTasks.length, detail: "Overdue tasks that need a decision", tone: work.insights.overdueTasks.length ? "text-red-700" : "text-slate-900", surface: "border-rose-100 bg-rose-50/70" }, { label: "DSR follow-up", value: work.insights.missingDsrPeople.length, detail: "Checked-in employees without today’s DSR", tone: work.insights.missingDsrPeople.length ? "text-amber-700" : "text-slate-900", surface: "border-amber-100 bg-amber-50/70" }].map((metric) => <article key={metric.label} className={`rounded-xl border p-5 shadow-sm ${metric.surface}`}><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{metric.label}</p><p className={`mt-3 text-3xl font-semibold tracking-tight ${metric.tone}`}>{metric.value}</p><p className="mt-2 text-xs leading-5 text-slate-600">{metric.detail}</p></article>)}
-      </div>
+      </div></>}
       <section className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm" aria-label="Nearest team deadlines">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 bg-violet-50/70 px-5 py-4"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-violet-600">Delivery queue</p><h2 className="mt-1 text-lg font-semibold text-slate-900">Nearest team deadlines</h2></div><Link href="/dashboard/tasks" className="rounded-md bg-white px-3 py-2 text-xs font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-50">Open all tasks</Link></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 bg-violet-50/70 px-5 py-4"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-violet-600">Delivery queue</p><h2 className="mt-1 text-lg font-semibold text-slate-900">Nearest team deadlines</h2></div><Link href="/dashboard/tasks/board" className="rounded-md bg-white px-3 py-2 text-xs font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-50">Open all tasks</Link></div>
         {deadlines.length ? <div className="grid gap-px bg-violet-100 md:grid-cols-2 xl:grid-cols-3">{deadlines.map((task) => { const overdue = task.deadlineAt < work.generatedAt; return <Link key={task.id} href="/dashboard/tasks" className="bg-white p-4 transition hover:bg-violet-50/50"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide ${task.priority === "HIGH" ? "bg-red-100 text-red-700" : task.priority === "MEDIUM" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{task.priority === "HIGH" ? "High priority" : task.priority}</span>{overdue && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-rose-700">Overdue</span>}</div><p className="mt-3 truncate text-sm font-semibold text-slate-900">{task.title}</p><p className="mt-1 text-xs text-slate-500">{task.employeeName}</p><p className={`mt-3 text-xs font-semibold ${overdue ? "text-rose-700" : "text-violet-700"}`}>{formatTaskDeadline(task.deadlineAt)}</p></Link>; })}</div> : <p className="p-5 text-sm text-slate-500">No open tasks have a deadline yet.</p>}
       </section>
-      <section className="grid gap-4 xl:grid-cols-3">
-        <InsightPanel title="Delivery risks" href="/dashboard/tasks" empty="No overdue work right now.">{work.insights.overdueTasks.slice(0, 4).map((task) => <p key={task.id} className="text-sm text-slate-700"><span className="font-medium">{task.title}</span><span className="block text-xs text-slate-500">Due {formatTaskDeadline(task.deadlineAt)}</span></p>)}</InsightPanel>
-        <InsightPanel title="Missing DSR follow-up" href="/dashboard/dsr" empty="All checked-in employees have submitted an update.">{work.insights.missingDsrPeople.slice(0, 4).map((person) => <Link key={person.id} href={`/dashboard/employees/${person.id}`} className="block text-sm font-medium text-slate-700 hover:text-indigo-700">{person.name}</Link>)}</InsightPanel>
+      <section className={`grid gap-4 ${belowCeoHome ? "" : "xl:grid-cols-3"}`}>
+        {belowCeoHome ? null : <InsightPanel title="Delivery risks" href="/dashboard/tasks" empty="No overdue work right now.">{work.insights.overdueTasks.slice(0, 4).map((task) => <p key={task.id} className="text-sm text-slate-700"><span className="font-medium">{task.title}</span><span className="block text-xs text-slate-500">Due {formatTaskDeadline(task.deadlineAt)}</span></p>)}</InsightPanel>}
+        {belowCeoHome ? null : <InsightPanel title="Missing DSR follow-up" href="/dashboard/dsr" empty="All checked-in employees have submitted an update.">{work.insights.missingDsrPeople.slice(0, 4).map((person) => <Link key={person.id} href={`/dashboard/employees/${person.id}`} className="block text-sm font-medium text-slate-700 hover:text-indigo-700">{person.name}</Link>)}</InsightPanel>}
         <InsightPanel title="Unassigned projects" href="/dashboard/projects" empty="Every ongoing project has an owner.">{work.insights.unassignedProjects.slice(0, 4).map((project) => <Link key={project.id} href={`/dashboard/projects/${project.id}`} className="block text-sm font-medium text-slate-700 hover:text-indigo-700">{project.name}</Link>)}</InsightPanel>
       </section>
       <section aria-labelledby="ongoing-projects" className="space-y-4">

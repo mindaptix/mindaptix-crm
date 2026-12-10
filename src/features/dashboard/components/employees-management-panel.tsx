@@ -311,7 +311,7 @@ export function EmployeesManagementPanel({
             <div className={`mt-6 overflow-hidden rounded-[2rem] bg-white shadow-[0_16px_48px_rgba(15,23,42,0.12)] ${activeTab !== "create" ? "hidden" : ""}`}>
 
               {/* Gradient header */}
-              <div className="bg-[linear-gradient(135deg,#1d4ed8_0%,#0f172a_100%)] px-6 pb-5 pt-6">
+              <div className="bg-[#0073ea] px-6 pb-5 pt-6">
                 <div className="flex items-center gap-4">
                   <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[1.1rem] bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
                     <svg fill="none" height="24" viewBox="0 0 24 24" width="24">

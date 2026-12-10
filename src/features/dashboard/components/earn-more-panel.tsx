@@ -19,7 +19,7 @@ export function EarnMorePanel({ data }: { data: EarnMorePageData }) {
 
   return <div className="space-y-5 px-3 py-3 sm:px-7 sm:py-6">
     <section className="overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm">
-      <div className="bg-[linear-gradient(135deg,#ecfdf5_0%,#f0fdf4_48%,#eff6ff_100%)] px-5 py-6 sm:px-7">
+      <div className="bg-slate-50/60 px-5 py-6 sm:px-7">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Rewards program</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Earn More</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Submit proof for extra contributions. Approved rewards are added to your salary for the claim month.</p>

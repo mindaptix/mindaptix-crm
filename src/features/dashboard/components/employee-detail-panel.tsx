@@ -964,7 +964,7 @@ function SalaryTab({
       {salary ? (
         <>
           {/* Net salary highlight */}
-          <section className="overflow-hidden rounded-[1.8rem] bg-[linear-gradient(135deg,#1d4ed8_0%,#0f172a_100%)] p-6 shadow-[0_16px_40px_rgba(15,23,42,0.18)]">
+          <section className="overflow-hidden rounded-[1.8rem] bg-[#0073ea] p-6 shadow-[0_16px_40px_rgba(15,23,42,0.18)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-[0.62rem] font-bold uppercase tracking-[0.3em] text-blue-200">Monthly Compensation</p>

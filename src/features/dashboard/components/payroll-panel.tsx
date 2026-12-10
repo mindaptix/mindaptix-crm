@@ -299,7 +299,7 @@ function SalaryProjectionCard({ projection }: { projection: NonNullable<PayrollP
 
   return (
     <section className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-[0_12px_30px_rgba(76,29,149,0.07)]">
-      <div className="flex flex-wrap items-start justify-between gap-4 bg-gradient-to-br from-violet-50 via-indigo-50 to-emerald-50 px-5 py-5 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 bg-slate-50/60 px-5 py-5 sm:px-6">
         <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-700">{projection.monthKey} estimate</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-950">Your expected salary</h2><p className="mt-1 text-sm text-slate-600">This estimate includes fixed salary deductions and any manually added adjustments.</p></div>
         <div className="rounded-xl border border-emerald-200 bg-white px-4 py-3 shadow-sm"><p className="text-xs font-medium text-slate-500">Estimated payout</p><p className="mt-1 text-2xl font-semibold tracking-tight text-emerald-700">{formatCurrency(projection.projectedNetSalary)}</p></div>
       </div>
