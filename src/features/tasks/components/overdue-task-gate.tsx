@@ -85,7 +85,7 @@ function MarkDoneButton({ taskId, onDone }: { taskId: string; onDone: () => void
       <button className="font-semibold text-indigo-700 underline disabled:opacity-50" disabled={busy} onClick={async () => {
         setBusy(true); setError("");
         const fd = new FormData(); fd.set("taskId", taskId); fd.set("status", "COMPLETED");
-        try { await updateTaskStatus(fd); onDone(); } catch (e) { setError(e instanceof Error ? e.message : "Could not update."); } finally { setBusy(false); }
+        try { const result = await updateTaskStatus(fd); if (!result.ok) throw new Error(result.error); onDone(); } catch (e) { setError(e instanceof Error ? e.message : "Could not update."); } finally { setBusy(false); }
       }} type="button">Complete mark karke review ke liye bhejo</button>
       {error ? <span className="ml-2 text-rose-600">{error}</span> : null}
     </p>

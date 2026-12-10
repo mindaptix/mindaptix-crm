@@ -211,7 +211,8 @@ function TaskCard({ task, urgency, now, compact, onStatusChange, onStatusError }
     onStatusChange(task, status);
     startTransition(async () => {
       try {
-        await updateTaskStatus(formData);
+        const result = await updateTaskStatus(formData);
+        if (!result.ok) throw new Error(result.error);
         router.refresh();
       } catch (error) {
         onStatusError(task, error instanceof Error ? error.message : "Could not update the task. Please try again.");

@@ -7,7 +7,7 @@ import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
 import { getManagerTeamUserIds } from "@/features/dashboard/team-scope";
 import { missedTaskDeadline, taskDeadline } from "@/features/tasks/deadline";
 import { matchTaskToProject } from "@/features/tasks/project-match";
-import { taskHasLinkedRepo } from "@/features/tasks/proof-policy";
+import { isInfoRequestTask, taskHasLinkedRepo } from "@/features/tasks/proof-policy";
 import type { TaskBoardCard, TaskBoardData } from "@/features/tasks/board-types";
 
 /** Statuses that sit on the board: not started (or sent back) and actively worked on. */
@@ -67,6 +67,7 @@ export async function getTaskBoardData(session: AuthenticatedSession): Promise<T
       isTeam: !isMine && team.has(assignedUserId),
       canChangeStatus: isMine,
       hasLinkedRepo: isMine ? taskHasLinkedRepo(task, ownProjects) : true,
+      isInfoTask: isInfoRequestTask(task),
     };
   });
 

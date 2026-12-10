@@ -1,7 +1,7 @@
 // Pure verification rules shared by the server flow and tests. No I/O here.
 
 export type VerificationVerdict = "VERIFIED" | "NEEDS_REVIEW" | "SUSPICIOUS";
-export type WorkKind = "CODE" | "DESIGN" | "CONTENT" | "SEO" | "MARKETING" | "OTHER";
+export type WorkKind = "CODE" | "DESIGN" | "CONTENT" | "SEO" | "MARKETING" | "INFO" | "OTHER";
 export type VerificationFlag = { code: string; message: string; severity: "warn" | "severe" };
 
 export const QUICK_COMPLETION_MINUTES = 15;

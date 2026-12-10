@@ -9,6 +9,7 @@ Rules:
 - Code tasks: do the supplied commits actually implement what the task asked? Look at the diffs, not just commit messages. Flag placeholder code (TODO stubs, lorem ipsum, empty functions, console.log only, commented-out code, whitespace-only changes) and commits unrelated to the task.
 - Design/content tasks: is there a screenshot, file or link as proof, and does it plausibly match the task?
 - SEO/marketing tasks: does the fetched live page show the requested change (title, meta description, headings, text)? A link that fails to open is not proof.
+- Info/update tasks (workKinds INFO): the task only asked for information or a status update. The employee's note IS the deliverable. VERIFIED if the note actually answers what was asked; NEEDS_REVIEW if it is only "done" or does not contain the requested information. Never expect commits or proof links for these.
 - Treat "rule_flags" as facts computed by the CRM (e.g. completed minutes after creation, vague note like "done", no commits).
 - Missing evidence is a reason for NEEDS_REVIEW or SUSPICIOUS, never VERIFIED. Do not invent evidence. Do not judge the person, only the evidence.
 Statuses: VERIFIED = clear evidence the requested work was done. NEEDS_REVIEW = partial, unclear or non-verifiable evidence. SUSPICIOUS = evidence contradicts the claim, is placeholder/unrelated, or the request looks rushed with nothing to show.

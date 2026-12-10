@@ -23,6 +23,8 @@ export type TaskBoardCard = {
   canChangeStatus: boolean;
   /** False when no GitHub repo is linked: closing then needs a proof link or screenshot. */
   hasLinkedRepo: boolean;
+  /** Task only asks for info or a status update: the written reply is enough to close it. */
+  isInfoTask: boolean;
 };
 
 export type TaskBoardData = {

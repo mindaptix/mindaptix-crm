@@ -13,7 +13,7 @@ import { formatIndiaDateKey } from "@/shared/lib/india-time";
 
 import { parseTaskDeadline, taskDeadline, missedTaskDeadline } from "@/features/tasks/deadline";
 import { normalizeProofUrls } from "@/features/task-verification/rules";
-import { taskHasLinkedRepoFor } from "@/features/tasks/server/proof-policy";
+import { taskNeedsProofLinkFor } from "@/features/tasks/server/proof-policy";
 import { completionVerificationFields, scheduleTaskVerification } from "@/features/task-verification/server/verify";
 
 const EMPLOYEE_ALLOWED_STATUSES = ["PENDING", "IN_PROGRESS", "COMPLETED"] as const;
@@ -114,18 +114,38 @@ export async function createTask(_previousState: TaskState, formData: FormData):
   return { success: "Task assigned successfully." };
 }
 
-export async function updateTaskStatus(formData: FormData) {
+/** A problem the employee can fix. Returned as a message, because Next.js hides thrown messages in production. */
+class TaskUpdateError extends Error {}
+
+export type TaskStatusResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Returns the error instead of throwing it: a server action's thrown message is replaced by a generic
+ * "server error" in production builds, so employees never saw why their update was refused.
+ */
+export async function updateTaskStatus(formData: FormData): Promise<TaskStatusResult> {
+  try {
+    await applyTaskStatus(formData);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof TaskUpdateError) return { ok: false, error: error.message };
+    console.error("[updateTaskStatus]", error);
+    return { ok: false, error: "Could not update the task. Please try again." };
+  }
+}
+
+async function applyTaskStatus(formData: FormData) {
   const session = await getCurrentSession();
 
   if (!session) {
-    throw new Error("Authentication required.");
+    throw new TaskUpdateError("Authentication required.");
   }
 
   const taskId = String(formData.get("taskId") ?? "");
   const status = String(formData.get("status") ?? "");
 
   if (!taskId || !EMPLOYEE_ALLOWED_STATUSES.includes(status as (typeof EMPLOYEE_ALLOWED_STATUSES)[number])) {
-    throw new Error("Invalid task update.");
+    throw new TaskUpdateError("Invalid task update.");
   }
 
   await connectDb();
@@ -133,24 +153,24 @@ export async function updateTaskStatus(formData: FormData) {
   const task = await TaskModel.findById(taskId).lean();
 
   if (!task) {
-    throw new Error("Task not found.");
+    throw new TaskUpdateError("Task not found.");
   }
 
   if (task.assignedUserId !== session.user.id) {
-    throw new Error("Only the assigned employee can update this task's status.");
+    throw new TaskUpdateError("Only the assigned employee can update this task's status.");
   }
 
-  if (task.status === "CLOSED") throw new Error("Accepted tasks cannot be reopened.");
-  if (task.status === "FAILED") throw new Error("Failed tasks cannot be reopened by employees.");
+  if (task.status === "CLOSED") throw new TaskUpdateError("Accepted tasks cannot be reopened.");
+  if (task.status === "FAILED") throw new TaskUpdateError("Failed tasks cannot be reopened by employees.");
   const now = new Date();
   const newlyCompleted = status === "COMPLETED" && task.status !== "COMPLETED";
   const completionNote = String(formData.get("completionNote") ?? "").trim().slice(0, 1000);
   const proofUrls = normalizeProofUrls(String(formData.get("proofUrls") ?? ""));
   const screenshot = formData.get("proofScreenshot");
   const screenshotFiles = screenshot instanceof File && screenshot.size > 0 ? [screenshot] : [];
-  if (screenshotFiles.length && (!screenshotFiles[0].type.startsWith("image/") || screenshotFiles[0].size > 5 * 1024 * 1024)) throw new Error("Screenshot must be an image under 5 MB.");
-  if (newlyCompleted && !proofUrls.length && !screenshotFiles.length && !(await taskHasLinkedRepoFor(task))) {
-    throw new Error("Add a proof-of-work link or screenshot: no GitHub repo is linked to this task.");
+  if (screenshotFiles.length && (!screenshotFiles[0].type.startsWith("image/") || screenshotFiles[0].size > 5 * 1024 * 1024)) throw new TaskUpdateError("Screenshot must be an image under 5 MB.");
+  if (newlyCompleted && !proofUrls.length && !screenshotFiles.length && (await taskNeedsProofLinkFor(task))) {
+    throw new TaskUpdateError("Add a proof-of-work link or screenshot (no GitHub repo is linked to this task). Open the task on the Tasks board to add it.");
   }
   const proofAttachments = newlyCompleted ? await saveTaskAttachments(screenshotFiles) : [];
   await TaskModel.findByIdAndUpdate(taskId, {
@@ -158,7 +178,7 @@ export async function updateTaskStatus(formData: FormData) {
     status,
     completedAt: status === "COMPLETED" ? (task.status === "COMPLETED" ? task.completedAt ?? now : now) : null,
     ...(missedTaskDeadline(task, now) ? { deadlineMissedAt: task.deadlineMissedAt ?? taskDeadline(task) } : {}),
-    ...(newlyCompleted ? { completionNote, proofUrls, ...(await completionVerificationFields()) } : {}),
+    ...(newlyCompleted ? { completionNote, proofUrls, ...(await completionVerificationFields().catch(() => ({}))) } : {}),
   });
   if (newlyCompleted) scheduleTaskVerification(taskId);
 

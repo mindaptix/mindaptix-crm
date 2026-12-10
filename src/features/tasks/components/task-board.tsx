@@ -9,6 +9,11 @@ import { emitDashboardSync, subscribeDashboardSync } from "@/features/dashboard/
 import type { TaskBoardCard, TaskBoardData } from "@/features/tasks/board-types";
 import { formatTaskDeadline } from "@/features/tasks/deadline";
 
+async function updateStatusOrThrow(form: FormData) {
+  const result = await updateTaskStatus(form);
+  if (!result.ok) throw new Error(result.error);
+}
+
 type ColumnKey = "backlog" | "progress";
 
 const COLUMNS: Array<{ key: ColumnKey; title: string; hint: string; color: string; soft: string }> = [
@@ -249,7 +254,7 @@ function TaskDetailsModal({ card, canCloseAny, onClose, onUpdated }: { card: Tas
     const form = new FormData();
     form.set("taskId", card.id);
     form.set("status", next);
-    void run(() => updateTaskStatus(form), "task-updated");
+    void run(() => updateStatusOrThrow(form), "task-updated");
   }
 
   if (typeof document === "undefined") return null;
@@ -305,16 +310,18 @@ function TaskDetailsModal({ card, canCloseAny, onClose, onUpdated }: { card: Tas
 
           {closing && card.canChangeStatus ? (
             <form
-              action={(form) => run(() => updateTaskStatus(form), "task-updated", true)}
+              action={(form) => run(() => updateStatusOrThrow(form), "task-updated", true)}
               className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4"
             >
               <input name="taskId" type="hidden" value={card.id} />
               <input name="status" type="hidden" value="COMPLETED" />
               <p className="text-sm font-semibold text-slate-800">Close this task</p>
               <p className="text-xs text-slate-500">Your closure goes to the Super Admin for approval.</p>
-              <textarea className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500" maxLength={1000} name="completionNote" placeholder="What exactly did you complete?" required rows={3} />
-              <input className={`w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 ${card.hasLinkedRepo ? "border-slate-300" : "border-amber-300"}`} name="proofUrls" placeholder={card.hasLinkedRepo ? "Proof links (optional): live page / PR" : "Proof of work: live page / Figma / Drive link"} />
-              {card.hasLinkedRepo ? (
+              <textarea className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500" maxLength={1000} name="completionNote" placeholder={card.isInfoTask ? "Write the info / update that was asked for" : "What exactly did you complete?"} required rows={3} />
+              <input className={`w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 ${card.hasLinkedRepo || card.isInfoTask ? "border-slate-300" : "border-amber-300"}`} name="proofUrls" placeholder={card.isInfoTask ? "Links (optional)" : card.hasLinkedRepo ? "Proof links (optional): live page / PR" : "Proof of work: live page / Figma / Drive link"} />
+              {card.isInfoTask ? (
+                <p className="text-[11px] text-slate-500">Info / update task: your written reply is enough, no proof link needed.</p>
+              ) : card.hasLinkedRepo ? (
                 <p className="text-[11px] text-slate-500">GitHub repo linked: your commits will be checked automatically.</p>
               ) : (
                 <>

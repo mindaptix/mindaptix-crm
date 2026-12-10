@@ -8,7 +8,8 @@ import { DailyUpdateModel } from "@/database/mongodb/models/daily-update";
 import { UserModel } from "@/database/mongodb/models/user";
 import { createNotificationsForUsers } from "@/features/notifications/service";
 import { getAiRuntimeConfig } from "@/features/ai-settings/server/config";
-import { extractUrls, finalVerdict, ruleFlags, workKinds, type AiAssessment } from "../rules";
+import { extractUrls, finalVerdict, ruleFlags, workKinds, type AiAssessment, type WorkKind } from "../rules";
+import { isInfoRequestTask } from "@/features/tasks/proof-policy";
 import { checkUrl, collectCommits, type CommitEvidence, type UrlEvidence } from "./evidence";
 import { askKryvo } from "./kryvo";
 
@@ -62,7 +63,8 @@ export async function runTaskVerification(taskId: string) {
   const signal = AbortSignal.timeout(150_000);
   try {
     const text = `${task.title}\n${task.description}\n${task.completionNote ?? ""}`;
-    const kinds = workKinds(task.labels ?? [], text);
+    // Info/update tasks have no code or files to check: Kryvo judges the written reply only.
+    const kinds: WorkKind[] = isInfoRequestTask(task) ? ["INFO"] : workKinds(task.labels ?? [], text);
     const completedAt = task.completedAt ?? new Date();
     const createdAt = task.createdAt ? new Date(task.createdAt) : null;
     const proofUrls = [...new Set([...(task.proofUrls ?? []), ...extractUrls(task.completionNote ?? "")])].slice(0, 5);

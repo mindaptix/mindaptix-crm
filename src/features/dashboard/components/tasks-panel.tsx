@@ -378,6 +378,7 @@ function TaskCard({
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [statusError, setStatusError] = useState("");
   const sc = STATUS_CONFIG[task.status] ?? STATUS_CONFIG.PENDING;
   const pc = PRIORITY_CONFIG[task.priority] ?? PRIORITY_CONFIG.LOW;
 
@@ -522,7 +523,9 @@ function TaskCard({
               {!canAssign && !readOnly && task.status !== "CLOSED" && task.status !== "FAILED" && (
                 <form
                   action={async (formData) => {
-                    await updateTaskStatus(formData);
+                    setStatusError("");
+                    const result = await updateTaskStatus(formData);
+                    if (!result.ok) { setStatusError(result.error); return; }
                     setClosing(false);
                     emitDashboardSync("task-updated");
                     onTaskUpdated();
@@ -542,8 +545,13 @@ function TaskCard({
                   </select>
                   {closing ? (
                     <>
-                      <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" maxLength={1000} name="completionNote" placeholder="What exactly did you complete?" required />
-                      {task.hasLinkedRepo ? (
+                      <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" maxLength={1000} name="completionNote" placeholder={task.isInfoTask ? "Write the info / update that was asked for" : "What exactly did you complete?"} required />
+                      {task.isInfoTask ? (
+                        <>
+                          <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" name="proofUrls" placeholder="Links (optional)" />
+                          <span className="w-full text-[11px] text-slate-500">Info / update task: your written reply is enough, no proof link needed.</span>
+                        </>
+                      ) : task.hasLinkedRepo ? (
                         <>
                           <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" name="proofUrls" placeholder="Proof links (optional): live page / PR" />
                           <span className="w-full text-[11px] text-slate-500">GitHub repo linked: your commits will be checked automatically.</span>
@@ -566,6 +574,7 @@ function TaskCard({
                   </FormActionButton>
                 </form>
               )}
+              {statusError ? <p className="w-full rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700">{statusError}</p> : null}
 
               {/* Admin Accept / Reject — only for COMPLETED (awaiting review) tasks */}
               {canManageLifecycle && task.status === "COMPLETED" && (

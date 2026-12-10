@@ -1,4 +1,7 @@
+import { isInfoRequestTask } from "./info-request";
 import { matchTaskToProject } from "./project-match";
+
+export { isInfoRequestTask };
 
 export type RepoProject = { id: string; name: string; clientName: string; repositoryUrls: string[] };
 
@@ -13,4 +16,9 @@ export function taskHasLinkedRepo(task: { title: string; description?: string },
   if (GITHUB_REPO.test(`${task.title} ${task.description ?? ""}`)) return true;
   const project = matchTaskToProject(task, projects);
   return Boolean(project?.repositoryUrls.some((url) => GITHUB_REPO.test(url)));
+}
+
+/** Closing needs a proof link or screenshot only for real work with no linked repo; info/update tasks never do. */
+export function taskNeedsProofLink(task: { title: string; description?: string }, projects: RepoProject[]) {
+  return !isInfoRequestTask(task) && !taskHasLinkedRepo(task, projects);
 }

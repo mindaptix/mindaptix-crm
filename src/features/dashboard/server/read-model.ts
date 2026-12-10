@@ -1,4 +1,4 @@
-import { taskHasLinkedRepo } from "@/features/tasks/proof-policy";
+import { isInfoRequestTask, taskHasLinkedRepo } from "@/features/tasks/proof-policy";
 import "server-only";
 import { taskDeadline, missedTaskDeadline, isTaskFinished } from "@/features/tasks/deadline";
 import type { AuthenticatedSession } from "@/features/auth/lib/auth-session";
@@ -1119,6 +1119,7 @@ export async function getTasksPageData(session: AuthenticatedSession): Promise<T
   const taskRows = tasks.map((task) => ({
     ...mapTaskRow(task, userMap, hasAdminLikeAccess),
     hasLinkedRepo: taskHasLinkedRepo(task, repoProjects.filter((project) => project.assignedUserIds.includes(task.assignedUserId))),
+    isInfoTask: isInfoRequestTask(task),
   }));
   // Keep urgent unfinished work at the top: overdue first, then the nearest
   // deadlines. Completed and closed work stays below active work.
@@ -2775,6 +2776,7 @@ function mapTaskRow(task: {
     completionNote: task.completionNote ?? "",
     proofUrls: task.proofUrls ?? [],
     hasLinkedRepo: true,
+    isInfoTask: isInfoRequestTask(task),
     verification: includeVerification ? mapTaskVerification(task.aiVerification) : null,
     id: task._id.toString(),
     title: task.title,
