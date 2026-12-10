@@ -293,7 +293,7 @@ const NAV_GROUPS: { label: string | null; keys: DashboardNavKey[] }[] = [
   { label: null, keys: ["dashboard"] },
   { label: "People", keys: ["employees", "attendance", "leaves", "regularize"] },
   { label: "Sales & Schedule", keys: ["client-pitches", "clients", "meetings"] },
-  { label: "Work", keys: ["portfolio", "projects", "tasks", "dsr"] },
+  { label: "Work", keys: ["portfolio", "projects", "tasks", "board", "dsr"] },
   { label: "Finance", keys: ["reports", "payroll", "salary", "earn-more", "expenses", "payments", "finance"] },
   { label: "Resources", keys: ["assets", "documents", "alldocs"] },
   { label: "Communication", keys: ["announcements", "holidays"] },
@@ -326,6 +326,8 @@ function getMenuIcon(key: DashboardNavKey) {
     case "client-pitches":
     case "tasks":
       return <BriefcaseIcon />;
+    case "board":
+      return <GridIcon />;
     case "dsr":
       return <ReportIcon />;
     case "reports":

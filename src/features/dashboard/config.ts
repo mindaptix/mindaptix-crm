@@ -11,6 +11,7 @@ export type DashboardNavKey =
   | "attendance"
   | "leaves"
   | "tasks"
+  | "board"
   | "dsr"
   | "reports"
   | "payroll"
@@ -50,6 +51,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
   { key: "attendance", label: "Attendance", href: "/dashboard/attendance", allowedRoles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "SALES"] },
   { key: "leaves", label: "Leaves", href: "/dashboard/leaves", allowedRoles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"] },
   { key: "tasks", label: "Tasks", href: "/dashboard/tasks", allowedRoles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "SALES"] },
+  { key: "board", label: "Task Board", href: "/dashboard/board", allowedRoles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"] },
   { key: "dsr", label: "DSR", href: "/dashboard/dsr", allowedRoles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"] },
   { key: "reports", label: "Reports", href: "/dashboard/reports", allowedRoles: ["SUPER_ADMIN", "MANAGER"] },
   { key: "payroll", label: "Salaries", href: "/dashboard/payroll", allowedRoles: ["SUPER_ADMIN"] },
