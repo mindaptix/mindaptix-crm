@@ -13,7 +13,6 @@ import { summarize } from "@/features/finance/calc";
 import { buildPaymentRows } from "@/features/payments/payment-rows";
 import { taskDeadline } from "@/features/tasks/deadline";
 import { formatIndiaDateKey } from "@/shared/lib/india-time";
-import { fetchJson } from "@/features/dsr-review/server/http";
 import { AI_PROVIDER_LABELS, chatCompletionsUrl, getAiRuntimeConfig } from "@/features/ai-settings/server/config";
 import { findMentionedEmployee, inferDsrDateRange } from "../query";
 import { detectTopics, findMentionedClients, type CrmTopic } from "../topics";
@@ -260,19 +259,29 @@ export async function answerCrmQuestion(session: AuthenticatedSession, question:
   else body.max_completion_tokens = 1500;
 
   let response: { choices?: Array<{ message?: { content?: string } }> };
+  let res: Response;
   try {
-    response = await fetchJson(chatCompletionsUrl(aiConfig.provider, aiConfig.kryvo.url), {
+    res = await fetch(chatCompletionsUrl(aiConfig.provider, aiConfig.kryvo.url), {
       method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(90_000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${selected.key}` },
       body: JSON.stringify(body),
-    }, 2_000_000, 90_000) as typeof response;
+    });
   } catch (error) {
-    const detail = error instanceof Error ? error.message : "";
-    if (/access failed \((401|403)\)/.test(detail)) throw new AssistantError(`${providerLabel} rejected the API key. Check it in Settings → AI workspace.`, 502);
-    if (/rate limit/i.test(detail)) throw new AssistantError(`${providerLabel} rate limit reached. Try again in a minute.`, 429);
     if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) throw new AssistantError(`${providerLabel} took too long to answer. Try a narrower question.`, 504);
-    throw new AssistantError(`${providerLabel} could not answer right now${detail ? ` (${detail})` : ""}.`, 502);
+    throw new AssistantError(`Could not reach ${providerLabel}. Try again.`, 502);
   }
+  const raw = await res.text();
+  if (!res.ok) {
+    // Show the provider's own error message (never echoes our key) so a bad key, model or quota is obvious.
+    let detail = raw.slice(0, 300);
+    try { const parsed = JSON.parse(raw) as { error?: { message?: string } | string; message?: string }; detail = (typeof parsed.error === "string" ? parsed.error : parsed.error?.message) ?? parsed.message ?? detail; } catch {}
+    const hint = res.status === 401 || res.status === 403 ? " Check the API key in Settings." : res.status === 404 ? " Check the model name and URL in Settings." : "";
+    throw new AssistantError(`${providerLabel} error ${res.status}: ${detail.slice(0, 300)}${hint}`, res.status === 429 ? 429 : 502);
+  }
+  try { response = JSON.parse(raw) as typeof response; } catch { throw new AssistantError(`${providerLabel} returned an unreadable answer.`, 502); }
   const answer = response.choices?.[0]?.message?.content?.trim();
   if (!answer) throw new AssistantError(`${providerLabel} returned an empty answer. Try again.`, 502);
   return { answer, provider: providerLabel, topics: everything ? ["all"] : [...detected] };
