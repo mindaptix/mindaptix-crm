@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const nameById = new Map(users.map((user) => [user._id.toString(), user.fullName]));
     return jsonOk({
       projects: projects.map((project) => ({
-        id: project._id.toString(), name: project.name, client: project.clientName ?? "", status: project.status, priority: project.priority,
+        id: project._id.toString(), name: project.name, client: project.clientName ?? "", clientBudget: project.clientBudget ?? 0, status: project.status, priority: project.priority,
         dueDate: istDateKey(project.dueDate), techStack: project.techStack ?? [], repositoryUrls: project.repositoryUrls ?? [],
         team: (project.assignedUserIds ?? []).map((id) => nameById.get(id) ?? id), archived: Boolean(project.archivedAt),
       })),

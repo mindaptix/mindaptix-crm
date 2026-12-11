@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * PATCH /api/v1/admin/projects/:id
- * body: { status?, priority?, dueDate? (YYYY-MM-DD), techStack? string[], repositoryUrls? string[] (replaces all),
+ * body: { status?, priority?, dueDate? (YYYY-MM-DD), clientBudget? (INR, number >= 0), techStack? string[], repositoryUrls? string[] (replaces all),
  *         addRepositoryUrls? string[], removeRepositoryUrls? string[], closeTasks?: string }
  * Repository URLs must be GitHub repos; they are normalized to https://github.com/owner/repo.
  * closeTasks: text to match in task titles (e.g. "ppcc"); matching open tasks of the project team are CLOSED too.
@@ -19,7 +19,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
   try {
     await requireAdmin();
     const { projectId } = await params;
-    const body = await request.json().catch(() => ({})) as { status?: string; priority?: string; dueDate?: string; techStack?: unknown; repositoryUrls?: unknown; addRepositoryUrls?: unknown; removeRepositoryUrls?: unknown; closeTasks?: string };
+    const body = await request.json().catch(() => ({})) as { status?: string; clientBudget?: unknown; priority?: string; dueDate?: string; techStack?: unknown; repositoryUrls?: unknown; addRepositoryUrls?: unknown; removeRepositoryUrls?: unknown; closeTasks?: string };
     const update: Record<string, unknown> = {};
     if (body.status !== undefined) {
       const status = String(body.status).toUpperCase();
@@ -34,6 +34,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
     if (body.dueDate !== undefined) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate))) return jsonError(400, { error: "dueDate must be YYYY-MM-DD." });
       update.dueDate = new Date(`${body.dueDate}T00:00:00+05:30`);
+    }
+    if (body.clientBudget !== undefined) {
+      const budget = Number(body.clientBudget);
+      if (!Number.isFinite(budget) || budget < 0) return jsonError(400, { error: "clientBudget must be a number >= 0." });
+      update.clientBudget = budget;
     }
     if (body.techStack !== undefined) {
       if (!Array.isArray(body.techStack)) return jsonError(400, { error: "techStack must be an array." });
@@ -78,6 +83,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
     revalidatePath("/dashboard/tasks");
     revalidatePath("/dashboard/portfolio");
     revalidatePath("/dashboard");
-    return jsonOk({ id: projectId, name: project.name, status: project.status, priority: project.priority, techStack: project.techStack, repositoryUrls: project.repositoryUrls ?? [], closedTasks });
+    return jsonOk({ id: projectId, name: project.name, status: project.status, priority: project.priority, clientBudget: project.clientBudget ?? 0, techStack: project.techStack, repositoryUrls: project.repositoryUrls ?? [], closedTasks });
   } catch (error) { return adminError(error); }
 }
