@@ -31,10 +31,15 @@ export async function PUT(request: Request) {
   if (!Array.isArray(zones) || zones.length > 30 || zones.some(z => !z || !/^[a-zA-Z0-9_-]{1,60}$/.test(z.deskId) || typeof z.label !== "string" || !z.label.trim() || z.label.length > 80 || !/^[a-f0-9]{24}$/i.test(z.userId) || ![z.x,z.y,z.width,z.height].every(n => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1) || z.width <= 0 || z.height <= 0 || z.x + z.width > 1 || z.y + z.height > 1) || new Set(zones.map(z => z.deskId)).size !== zones.length || new Set(zones.map(z => z.userId)).size !== zones.length) return NextResponse.json({ error: "Use unique desk/user IDs and valid normalized rectangular zones (0–1)." }, { status: 400 });
   for (let i=0;i<zones.length;i++) for (let j=i+1;j<zones.length;j++) { const a=zones[i],b=zones[j]; if(a.x < b.x+b.width && b.x < a.x+a.width && a.y < b.y+b.height && b.y < a.y+a.height) return NextResponse.json({ error: "Desk zones must not overlap." }, { status: 400 }); }
   await connectDb();
-  if (await AiDeskSession.exists({ dateKey: formatIndiaDateKey() })) return NextResponse.json({ error: "Desk assignments are locked after today's first consent. Configure the next workday before check-in." }, { status: 409 });
   const count = await UserModel.countDocuments({ _id: { $in: zones.map(z => z.userId) }, status: "ACTIVE" });
   if (count !== zones.length) return NextResponse.json({ error: "Assign desks to active employees only." }, { status: 400 });
   const clean = zones.map(({deskId,label,userId,x,y,width,height,visibility}) => ({deskId,label,userId,x,y,width,height,visibility: visibility ?? "STANDARD"}));
   await AiDeskConfig.findOneAndUpdate({ key: "office" }, { $set: { zones: clean, updatedBy: session.user.id } }, { upsert: true });
+  // Re-point today's live sessions to the new desks; drop sessions whose employee lost a desk.
+  const dateKey = formatIndiaDateKey();
+  await AiDeskSession.deleteMany({ dateKey, userId: { $nin: clean.map(z => z.userId) }, monitoringEndedAt: null });
+  const live = await AiDeskSession.find({ dateKey }).lean();
+  for (const s of live) { const z = clean.find(c => c.userId === s.userId); if (z && z.deskId !== s.deskId) await AiDeskSession.updateOne({ _id: s._id }, { $set: { deskId: "moving-" + s._id } }); }
+  for (const s of live) { const z = clean.find(c => c.userId === s.userId); if (z && z.deskId !== s.deskId) await AiDeskSession.updateOne({ _id: s._id }, { $set: { deskId: z.deskId } }); }
   return NextResponse.json({ ok: true });
 }

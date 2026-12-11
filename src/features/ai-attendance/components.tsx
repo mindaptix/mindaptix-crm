@@ -39,9 +39,7 @@ export function DeskIntegration({ editable = false }: { editable?: boolean }) {
 }
 
 export function EmployeeAiBreakStatus() {
-  const [message,setMessage]=useState("");
-  async function stop() {try {const r=await fetch("/api/v1/ai/enroll",{method:"DELETE"});setMessage(r.ok?"Desk monitoring stopped for today. Existing records are retained for review.":"Could not stop monitoring.");}catch{setMessage("Could not stop monitoring.");}}
-  return <div className="space-y-3"><DeskIntegration /><p className="text-xs text-slate-500">Stopping monitoring disables AI desk tracking for the rest of today.</p><button type="button" onClick={stop} className="rounded-xl border px-4 py-2 text-sm text-slate-600">Stop my AI desk monitoring</button>{message&&<p role="status" className="text-sm text-indigo-700">{message}</p>}</div>;
+  return <div className="space-y-3"><DeskIntegration /><p className="text-xs text-slate-500">Desk presence and breaks are tracked automatically by the office camera while you are checked in at office.</p></div>;
 }
 
 export function EmployeeDeskCheckIn({ token }: { token: string }) {

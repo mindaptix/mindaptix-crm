@@ -40,6 +40,7 @@ export async function POST(request: Request) {
 export async function DELETE() {
   const session = await getCurrentSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!["SUPER_ADMIN", "MANAGER"].includes(session.user.role)) return NextResponse.json({ error: "Desk tracking is managed by the admin." }, { status: 403 });
   await connectDb();
   await endDeskMonitoring(session.user.id, formatIndiaDateKey());
   return NextResponse.json({ ok: true });
