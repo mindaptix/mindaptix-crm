@@ -1,0 +1,6 @@
+.env
+.state
+.venv
+vendor
+__pycache__
+*.pt

@@ -7,6 +7,9 @@ import { renderManagerDashboardPage } from "@/features/dashboard/roles/manager/p
 import { renderSalesDashboardPage } from "@/features/dashboard/roles/sales/pages";
 import { getDashboardNavItemsForRole, getDefaultDashboardHrefForRole } from "@/features/dashboard/config";
 import { getCurrentSession } from "@/features/auth/lib/auth-session";
+import { AiAttendancePanel } from "@/features/dashboard/components/ai-attendance-panel";
+import { getAttendancePageData } from "@/features/dashboard/server/read-model";
+import { getOccupancySnapshot } from "@/features/ai-attendance/server";
 
 export async function renderDashboardRoute(page: DashboardPageKey) {
   const session = await getCurrentSession();
@@ -19,6 +22,11 @@ export async function renderDashboardRoute(page: DashboardPageKey) {
 
   if (!canAccessPage) {
     redirect(getDefaultDashboardHrefForRole(session.user.role));
+  }
+
+  if (page === "ai-attendance") {
+    const [attendance, occupancy] = await Promise.all([getAttendancePageData(session), getOccupancySnapshot()]);
+    return <AiAttendancePanel attendance={attendance} occupancy={occupancy} canConfigure={session.user.role === "SUPER_ADMIN"} />;
   }
 
   switch (session.user.role) {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EmployeeAiBreakStatus } from "@/features/ai-attendance/components";
 import Image from "next/image";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -447,6 +448,7 @@ export function AttendancePanel({ data }: AttendancePanelProps) {
   return (
     <div className="space-y-5 px-3 py-3 sm:px-7 sm:py-6">
       {data.canMarkAttendance && checkedIn ? <TaskCommitmentPopup /> : null}
+      {data.canMarkAttendance && checkedIn ? <EmployeeAiBreakStatus /> : null}
 
       {/* ── Stat cards ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

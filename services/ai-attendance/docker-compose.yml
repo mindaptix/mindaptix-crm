@@ -1,0 +1,32 @@
+# Run on the Mindaptix server from this folder:
+#   docker compose run --rm ai-attendance python login.py   (one time, scan QR)
+#   docker compose up -d --build
+services:
+  ai-attendance:
+    build: .
+    image: mindaptix/ai-attendance-worker
+    container_name: mindaptix-ai-attendance
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      EZYKAM_LIBRARY_PATH: /opt/ezykam
+      AI_CAMERA_STATE_DIR: /state
+      AI_MODEL_PATH: /opt/models/yolo11n.pt
+    volumes:
+      - ai-attendance-state:/state
+    # Health/snapshot stay private to the server; the worker pushes to the CRM.
+    ports:
+      - "127.0.0.1:8002:8002"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 3g
+
+volumes:
+  ai-attendance-state:

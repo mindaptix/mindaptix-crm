@@ -273,7 +273,7 @@ function getServerHydrationSnapshot() {
 
 const NAV_GROUPS: { label: string | null; keys: DashboardNavKey[] }[] = [
   { label: null, keys: ["dashboard"] },
-  { label: "People", keys: ["employees", "attendance", "leaves", "regularize"] },
+  { label: "People", keys: ["employees", "attendance", "ai-attendance", "leaves", "regularize"] },
   { label: "Sales & Schedule", keys: ["client-pitches", "clients", "meetings"] },
   { label: "Work", keys: ["portfolio", "projects", "tasks", "dsr"] },
   { label: "Finance", keys: ["reports", "payroll", "salary", "earn-more", "expenses", "payments", "finance"] },
@@ -302,6 +302,7 @@ function getMenuIcon(key: DashboardNavKey) {
       return <FolderIcon />;
     case "meetings":
     case "attendance":
+    case "ai-attendance":
       return <CalendarIcon />;
     case "leaves":
       return <DocumentIcon />;
