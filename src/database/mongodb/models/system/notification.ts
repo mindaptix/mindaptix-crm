@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPES = [
   "AUTO_CHECKOUT",
   "REWARD_CLAIM_REQUESTED",
   "REWARD_CLAIM_REVIEWED",
+  "BREAK_LIMIT",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

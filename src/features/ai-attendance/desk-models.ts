@@ -16,6 +16,7 @@ const sessionSchema = new mongoose.Schema({
   deskId: { type: String, required: true }, consentAt: { type: Date, required: true },
   revision: { type: Number, default: 0 }, state: { type: mongoose.Schema.Types.Mixed, required: true },
   monitoringEndedAt: { type: Date, default: null },
+  breakLimitNotifiedAt: { type: Date, default: null },
   reviews: { type: [new mongoose.Schema({ actorId: String, reason: String, breakSeconds: Number, at: Date }, { _id: false })], default: [] },
 }, { timestamps: true });
 sessionSchema.index({ userId: 1, dateKey: 1 }, { unique: true });

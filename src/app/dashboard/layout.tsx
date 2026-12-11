@@ -5,6 +5,7 @@ import { UserModel } from "@/database/mongodb/models/user";
 import { EmployeeSessionSwitcher } from "@/features/auth/components/employee-session-switcher";
 import { DsrChatbot } from "@/features/admin-assistant/components/dsr-chatbot";
 import { AnnouncementPopup } from "@/features/dashboard/components/announcement-popup";
+import { BreakLimitPopup } from "@/features/ai-attendance/break-limit-popup";
 import { AnnouncementModel } from "@/database/mongodb/models/system/announcement";
 import { formatIndiaDateKey } from "@/shared/lib/india-time";
 import { OverdueTaskGate } from "@/features/tasks/components/overdue-task-gate";
@@ -35,5 +36,5 @@ export default async function DashboardLayout({
   if (session.user.role === "EMPLOYEE") visibleAnnouncements.unshift({ id: "project-repository-reminder", title: "Add your project repositories", body: "Please open Projects and add the GitHub repositories for each project assigned to you. A project can have multiple repositories, such as mobile app, web app and backend repositories.", type: "GENERAL", expiresAt: "" });
   const privateNotice = getPrivatePerformanceNotice(session.user.id, session.user.role, today);
   if (privateNotice) visibleAnnouncements.unshift(privateNotice);
-  return <DashboardShell session={session} announcementPopup={<><AnnouncementPopup announcements={visibleAnnouncements} dateKey={today} userId={session.user.id} /><OverdueTaskGate tasks={overdueTasks} /></>} adminAssistant={session.user.role === "SUPER_ADMIN" ? <DsrChatbot /> : null} employeeSessionControl={<EmployeeSessionSwitcher placement="sidebar" session={session} employees={employees.map((employee) => ({ id: String(employee._id), name: employee.fullName }))} />}>{children}</DashboardShell>;
+  return <DashboardShell session={session} announcementPopup={<><AnnouncementPopup announcements={visibleAnnouncements} dateKey={today} userId={session.user.id} /><OverdueTaskGate tasks={overdueTasks} /><BreakLimitPopup userId={session.user.id} dateKey={today} /></>} adminAssistant={session.user.role === "SUPER_ADMIN" ? <DsrChatbot /> : null} employeeSessionControl={<EmployeeSessionSwitcher placement="sidebar" session={session} employees={employees.map((employee) => ({ id: String(employee._id), name: employee.fullName }))} />}>{children}</DashboardShell>;
 }
