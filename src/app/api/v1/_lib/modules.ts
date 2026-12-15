@@ -7,6 +7,8 @@ import { getDashboardNavItemsForRole, getDisplayRoleLabel, type DashboardNavKey 
 import { getAdminDashboardOverview, getManagerDashboardOverview } from "@/features/dashboard/roles";
 import { getPaymentsPageData } from "@/features/payments/server/page-data";
 import { getClientAccountsData, getFinancePageData } from "@/features/finance/page-data";
+import { CATEGORY_LABELS, monthlyInr, summarize } from "@/features/finance/calc";
+import { buildPaymentRows } from "@/features/payments/payment-rows";
 import { getOccupancySnapshot } from "@/features/ai-attendance/server";
 import { getDailyPlan } from "@/features/tasks/server/daily-plan";
 import { formatIndiaDateKey } from "@/shared/lib/india-time";
@@ -84,6 +86,54 @@ const overviewSection = (sectionId: string): Loader => async (session, params) =
   return { section: overview.executiveSections?.find((section) => section.id === sectionId) ?? null };
 };
 
+/** Same numbers as the web's CEO dashboard on the Payments page (P&L entries + Skydo + manual payments). */
+function buildCeoSummary(
+  finance: Awaited<ReturnType<typeof getFinancePageData>>,
+  payments: Awaited<ReturnType<typeof getPaymentsPageData>>["payments"],
+  projects: { id: string; name: string }[],
+  activeClients: number,
+) {
+  const today = formatIndiaDateKey(new Date());
+  const s = summarize(finance.entries);
+  const rows = buildPaymentRows(finance.skydoInvoices, payments, projects, today);
+  const now = new Date();
+  const keys = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const totals = new Map(keys.map((k) => [k, 0]));
+  for (const r of rows) if (r.kind === "RECEIVED" && totals.has(r.date.slice(0, 7))) totals.set(r.date.slice(0, 7), (totals.get(r.date.slice(0, 7)) ?? 0) + r.amountInr);
+  const monthly = keys.map((key) => ({ key, received: Math.round(totals.get(key) ?? 0) }));
+  const receivedThisMonth = monthly.at(-1)?.received ?? 0;
+  const receivedLastMonth = monthly.at(-2)?.received ?? 0;
+  const pending = rows.filter((r) => r.kind === "PENDING").sort((a, b) => a.date.localeCompare(b.date));
+  const pendingTotal = pending.reduce((t, r) => t + r.amountInr, 0);
+  const since = monthly[6]?.key ?? "";
+  const byClient = new Map<string, number>();
+  for (const r of rows) if (r.kind === "RECEIVED" && r.date.slice(0, 7) >= since) byClient.set(r.client, (byClient.get(r.client) ?? 0) + r.amountInr);
+  const expenseByCategory = new Map<string, number>();
+  for (const e of finance.entries) if (e.active && e.kind === "EXPENSE") expenseByCategory.set(e.category, (expenseByCategory.get(e.category) ?? 0) + monthlyInr(e));
+  return {
+    ...s,
+    margin: s.monthlyRevenue ? Math.round((s.net / s.monthlyRevenue) * 100) : 0,
+    receivedThisMonth,
+    receivedLastMonth,
+    toCollect: Math.round(pendingTotal + s.oneTimePending),
+    pendingCount: pending.length,
+    overdue: pending.filter((r) => r.overdue).map((r) => ({ client: r.client, amountInr: Math.round(r.amountInr), date: r.date, estimate: r.estimate })),
+    activeClients,
+    monthly,
+    topClients: [...byClient.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, value]) => ({ name, value: Math.round(value) })),
+    revenueByClient: finance.entries
+      .filter((e) => e.active && e.kind === "REVENUE" && monthlyInr(e) > 0)
+      .map((e) => ({ name: e.name, value: monthlyInr(e), category: CATEGORY_LABELS[e.category] ?? e.category }))
+      .sort((a, b) => b.value - a.value),
+    expenseSplit: [...expenseByCategory.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+      .map(([category, value]) => ({ name: CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS] ?? category, value: Math.round(value) })),
+    rows: rows.slice(0, 120),
+  };
+}
+
 const MODULE_LOADERS: Partial<Record<DashboardNavKey | "overview" | "leave-balance" | "daily-plan", Loader>> = {
   dashboard: (session) => getDashboardOverviewData(session),
   overview: leadershipOverview,
@@ -120,7 +170,9 @@ const MODULE_LOADERS: Partial<Record<DashboardNavKey | "overview" | "leave-balan
   expenses: (session) => getExpensesPageData(session),
   payments: async (session) => {
     const [payments, finance, clientAccounts] = await Promise.all([getPaymentsPageData(session), getFinancePageData(session), getClientAccountsData(session)]);
-    return { payments, finance, activeClients: clientAccounts.filter((c) => c.status === "ACTIVE" || c.status === "RECENT").length };
+    const projects = payments.projectSuggestions.map((p) => ({ id: p.id, name: p.projectName }));
+    const activeClients = clientAccounts.filter((c) => c.status === "ACTIVE" || c.status === "RECENT").length;
+    return { payments, finance, activeClients, ceo: buildCeoSummary(finance, payments.payments, projects, activeClients) };
   },
   assets: (session) => getAssetsPageData(session),
   regularize: (session) => getRegularizationPageData(session),
