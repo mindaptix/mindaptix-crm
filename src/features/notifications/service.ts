@@ -9,6 +9,7 @@ import { SettingModel } from "@/database/mongodb/models/setting";
 import { TaskModel } from "@/database/mongodb/models/task";
 import { UserModel } from "@/database/mongodb/models/user";
 import { formatIndiaDateKey, formatIndiaTimeKey } from "@/shared/lib/india-time";
+import { sendPushToUsers } from "@/features/notifications/push";
 import { HolidayModel } from "@/database/mongodb/models/system/holiday";
 import { COMPANY_HOLIDAYS_2026, COMPANY_WORK_POLICY, mergeCompanyHolidays } from "@/features/dashboard/lib/work-calendar";
 
@@ -29,7 +30,7 @@ export async function createNotification(input: CreateNotificationInput) {
     input.sourceKey ??
     `${input.type}:${input.recipientUserId}:${new mongoose.Types.ObjectId().toString()}`;
 
-  await NotificationModel.findOneAndUpdate(
+  const result = await NotificationModel.updateOne(
     { sourceKey },
     {
       $setOnInsert: {
@@ -42,8 +43,17 @@ export async function createNotification(input: CreateNotificationInput) {
         sourceKey,
       },
     },
-    { upsert: true, returnDocument: "after" },
+    { upsert: true },
   );
+
+  // Mirror each new CRM notification to the recipient's phones (no-op without FCM credentials).
+  if (result.upsertedCount > 0) {
+    await sendPushToUsers([input.recipientUserId], {
+      title: input.title,
+      body: input.message,
+      data: { type: input.type, actionUrl: input.actionUrl ?? "" },
+    });
+  }
 }
 
 export async function createNotificationsForUsers(userIds: string[], input: Omit<CreateNotificationInput, "recipientUserId">) {
