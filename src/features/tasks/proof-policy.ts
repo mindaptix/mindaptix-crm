@@ -18,7 +18,9 @@ export function taskHasLinkedRepo(task: { title: string; description?: string },
   return Boolean(project?.repositoryUrls.some((url) => GITHUB_REPO.test(url)));
 }
 
-/** Closing needs a proof link or screenshot only for real work with no linked repo; info/update tasks never do. */
+/** Proof links and screenshots are optional for every task. */
 export function taskNeedsProofLink(task: { title: string; description?: string }, projects: RepoProject[]) {
-  return !isInfoRequestTask(task) && !taskHasLinkedRepo(task, projects);
+  void task;
+  void projects;
+  return false;
 }

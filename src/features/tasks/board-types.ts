@@ -21,7 +21,7 @@ export type TaskBoardCard = {
   /** Assigned to someone in a manager's team. */
   isTeam: boolean;
   canChangeStatus: boolean;
-  /** False when no GitHub repo is linked: closing then needs a proof link or screenshot. */
+  /** Whether a GitHub repository is linked; proof links remain optional. */
   hasLinkedRepo: boolean;
   /** Task only asks for info or a status update: the written reply is enough to close it. */
   isInfoTask: boolean;

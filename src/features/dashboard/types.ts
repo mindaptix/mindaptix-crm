@@ -450,7 +450,7 @@ export type TaskVerificationView = {
 export type TaskEntry = {
   completionNote: string;
   proofUrls: string[];
-  /** False when no GitHub repo is linked: closure then needs a proof link or screenshot. */
+  /** Whether a GitHub repository is linked; proof links remain optional. */
   hasLinkedRepo: boolean;
   /** Task only asks for info or a status update: the written reply is enough to close it. */
   isInfoTask: boolean;

@@ -558,9 +558,9 @@ function TaskCard({
                         </>
                       ) : (
                         <>
-                          <input className="w-full rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" name="proofUrls" placeholder="Proof of work: live page / Figma / Drive link" />
+                          <input className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 sm:w-64" name="proofUrls" placeholder="Proof links (optional): live page / Figma / Drive" />
                           <label className="flex items-center gap-2 text-[11px] text-slate-600">or screenshot <input accept="image/png,image/jpeg,image/webp" className="text-[11px]" name="proofScreenshot" type="file" /></label>
-                          <span className="w-full text-[11px] text-amber-700">No GitHub repo is linked to this work, so a link or a screenshot is required.</span>
+                          <span className="w-full text-[11px] text-slate-500">Proof links and screenshots are optional; add them when available for verification.</span>
                         </>
                       )}
                     </>
