@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
+import { after } from "next/server";
 import connectDb from "@/database/mongodb/connect";
 import { DailyUpdateModel } from "@/database/mongodb/models/daily-update";
 import { DsrAiReviewModel } from "@/database/mongodb/models/operations/dsr-ai-review";
@@ -51,8 +52,35 @@ export async function getDsrReview(session: AuthenticatedSession, id: string) {
   };
 }
 
+type ReviewActor = { id: string; name: string };
+type DsrRecord = Awaited<ReturnType<typeof loadDsr>>;
+
 export async function runDsrReview(session: AuthenticatedSession, id: string, refresh: boolean): Promise<AiReviewResult> {
   const dsr = await loadDsr(session, id);
+  return executeDsrReview(dsr, id, { id: session.user.id, name: session.user.fullName }, refresh);
+}
+
+/**
+ * Runs Kryvo on a DSR right after the employee submits it, so the admin opens the DSR and the review is already there.
+ * Skips quietly when the DSR has no linked repos (screenshot-only DSR) or Kryvo is not configured. Failures are saved on
+ * the review record, where the admin sees them and can retry.
+ */
+export function scheduleDsrAutoReview(id: string) {
+  after(async () => {
+    try {
+      await connectDb();
+      const dsr = await DailyUpdateModel.findById(id).lean();
+      if (!dsr) return;
+      if ((await reviewConfiguration()).missing.length) return;
+      await executeDsrReview(dsr, id, { id: "kryvo-auto", name: "Kryvo (auto on submit)" }, true);
+    } catch (error) {
+      if (error instanceof ReviewError && /no repository|already running|Wait one minute/.test(error.message)) return;
+      console.error("[dsr-auto-review]", id, error instanceof Error ? error.message : error);
+    }
+  });
+}
+
+async function executeDsrReview(dsr: DsrRecord, id: string, actor: ReviewActor, refresh: boolean): Promise<AiReviewResult> {
   const hash = sourceHash(dsr);
   const submittedUrls = dsr.githubRepoUrls?.length ? dsr.githubRepoUrls : (dsr.githubRepoUrl ? [dsr.githubRepoUrl] : []);
   await connectDb();
@@ -74,7 +102,7 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
   const locked = await DsrAiReviewModel.findOneAndUpdate({ _id: id, $and: [
     { $or: [{ status: { $ne: "running" } }, { startedAt: { $lt: new Date(Date.now() - 180_000) } }] },
     { $or: [{ finishedAt: null }, { finishedAt: { $lt: new Date(Date.now() - 60_000) } }] },
-  ] }, { $set: { status: "running", sourceHash: hash, leaseId, startedAt, requestedBy: session.user.id, error: "" } }, { returnDocument: "after" }).lean();
+  ] }, { $set: { status: "running", sourceHash: hash, leaseId, startedAt, requestedBy: actor.id, error: "" } }, { returnDocument: "after" }).lean();
   if (!locked) throw new ReviewError("Review is already running. Check again shortly.", 409);
   try {
     const signal = AbortSignal.timeout(150_000);
@@ -107,7 +135,7 @@ export async function runDsrReview(session: AuthenticatedSession, id: string, re
     } else warnings.push(`No commits on ${dsr.workDate} (IST) in: ${evidenceRows.map((row) => parseGithubRepository(row.repository)?.fullName ?? row.repository).join(", ")}. Check that the work was pushed to GitHub and the right repos are linked to the project. This does not prove no work was done; no zero score was assigned.`);
     if (assessments.length === 2 && assessments.every((row) => row.score !== null) && Math.abs(assessments[0].score! - assessments[1].score!) > 20) warnings.push("The two AI scores differ by more than 20 points. Admin review is needed to resolve the disagreement.");
     const result: AiReviewResult = {
-      reviewedAt: new Date().toISOString(), reviewedBy: session.user.fullName, sourceHash: hash,
+      reviewedAt: new Date().toISOString(), reviewedBy: actor.name, sourceHash: hash,
       status: !evidence.commits.length || evidence.limited ? "inconclusive" : assessments.length ? "complete" : "partial",
       repository: evidence.repository, branch: evidence.branch, author: evidence.author, workDate: dsr.workDate,
       commits: evidence.commits.map((commit) => ({ sha: commit.sha, url: commit.url, author: commit.author ?? "", message: commit.message, committedAt: commit.committedAt, fileCount: commit.files.length })),

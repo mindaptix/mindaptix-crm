@@ -11,6 +11,7 @@ import connectDb from "@/database/mongodb/connect";
 import { getAdminUserIds, createNotificationsForUsers } from "@/features/notifications/service";
 import { DailyUpdateModel } from "@/database/mongodb/models/daily-update";
 import { UserModel } from "@/database/mongodb/models/user";
+import { scheduleDsrAutoReview } from "@/features/dsr-review/server/review";
 import { saveDsrAttachments } from "@/shared/storage/uploads/work-attachments";
 
 type DailyUpdateState = {
@@ -100,7 +101,7 @@ export async function submitDailyUpdate(
   await connectDb();
   const attachments = await saveDsrAttachments(attachmentFiles);
 
-  await DailyUpdateModel.findOneAndUpdate(
+  const saved = await DailyUpdateModel.findOneAndUpdate(
     { userId: session.user.id, workDate },
     {
       userId: session.user.id,
@@ -119,6 +120,9 @@ export async function submitDailyUpdate(
     },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
   );
+
+  // Kryvo checks the day's commits against this DSR in the background; the employee does not wait for it.
+  if (saved) scheduleDsrAutoReview(saved._id.toString());
 
   const managerId = String(session.user.managerId ?? "").trim();
   const reportingManager =

@@ -15,6 +15,7 @@ function load(mocks) {
 
 function actionHarness() {
   let saved = null;
+  const scheduled = [];
   const api = load({
     "node:crypto": { randomUUID: () => "revision" },
     "@/features/dsr-review/validation": { parseGithubRepository: (url) => url ? { url } : null, validGithubUsername: () => true, validGithubBranch: () => true, workDateWindow: () => ({}) },
@@ -24,11 +25,13 @@ function actionHarness() {
     "@/features/auth/lib/auth-session": { getCurrentSession: async () => ({ user: { id: "employee", role: "EMPLOYEE", fullName: "Employee", projectIds: [], managerId: "" } }) },
     "@/database/mongodb/connect": { default: async () => {} },
     "@/features/notifications/service": { getAdminUserIds: async () => [], createNotificationsForUsers: async () => {} },
-    "@/database/mongodb/models/daily-update": { DailyUpdateModel: { findOneAndUpdate: async (_filter, value) => { saved = value; } } },
+    "@/database/mongodb/models/daily-update": { DailyUpdateModel: { findOneAndUpdate: async (_filter, value) => { saved = value; return { _id: "dsr-1", ...value }; } } },
     "@/database/mongodb/models/user": { UserModel: {} },
+    "@/features/dsr-review/submission-window": { canEmployeeSubmitDsrForDate: () => true },
+    "@/features/dsr-review/server/review": { scheduleDsrAutoReview: (id) => scheduled.push(id) },
     "@/shared/storage/uploads/work-attachments": { saveDsrAttachments: async () => [{ name: "proof.png", url: "/proof.png" }] },
   });
-  return { api, saved: () => saved };
+  return { api, saved: () => saved, scheduled };
 }
 
 function form() {
@@ -54,4 +57,13 @@ test("DSR accepts a screenshot-only non-code work report", async () => {
   assert.equal(result.success, "Daily update saved.");
   assert.equal(saved().githubRepoUrl, "");
   assert.equal(saved().githubUsername, "");
+});
+
+test("submitting a DSR schedules the automatic Kryvo review", async () => {
+  const { api, scheduled } = actionHarness();
+  const value = form();
+  value.append("attachments", new File(["png"], "proof.png", { type: "image/png" }));
+  const result = await api.submitDailyUpdate({}, value);
+  assert.equal(result.error, undefined);
+  assert.deepEqual(scheduled, ["dsr-1"]);
 });
