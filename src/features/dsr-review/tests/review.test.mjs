@@ -11,6 +11,7 @@ function load(file, mocks, extras = {}) {
   const exports = {};
   runInNewContext(code, { exports, require: (name) => {
     if (name === 'server-only') return {};
+    if (name === 'next/server' && !(name in mocks)) return { after: (fn) => { (globalThis.__afterTasks ??= []).push(fn); } };
     assert.ok(name in mocks, `Unexpected dependency: ${name}`);
     return mocks[name];
   }, URL, URLSearchParams, AbortSignal, Response, Uint8Array, Buffer, process: { env: {} }, ...extras });
@@ -179,6 +180,21 @@ test('a review does not invent a score when Kryvo fails', async () => {
 test('stored review from an older DSR revision is not shown', async () => {
   const service = reviewService({ stored: { sourceHash: 'old-hash', status: 'ready', result: { score: 100 } } });
   assert.equal((await service.getDsrReview(admin, dsrId)).result, null);
+});
+test('submitting a DSR runs Kryvo automatically in the background without an admin session', async () => {
+  globalThis.__afterTasks = [];
+  const service = reviewService({ commits: evidence.commits });
+  service.scheduleDsrAutoReview(dsrId);
+  assert.equal(service.providerCalls(), 0);
+  for (const task of globalThis.__afterTasks) await task();
+  assert.equal(service.providerCalls(), 1);
+  const ready = service.saved.find(([, update]) => update.$set?.status === 'ready');
+  assert.equal(ready[1].$set.result.reviewedBy, 'Kryvo (auto on submit)');
+});
+test('Qwen-style <think> output is ignored when reading the JSON assessment', async () => {
+  const body = JSON.stringify({ score: 80, coverage: 'supported', summary: 'Matches. Commits alone cannot establish a full day of effort.', claims: [{ claim: 'Built API', assessment: 'supported', commitShas: [evidence.commits[0].sha], evidence: 'Diff adds route.' }], limitations: ['Commits alone cannot establish a full day of effort.'] });
+  const client = providers(async () => ({ choices: [{ message: { content: `<think>maybe {"score": 5}</think>${body}` } }] }));
+  assert.equal((await client.assessWithProvider('kryvo', input, evidence)).score, 80);
 });
 function route(role) {
   let calls = 0;

@@ -29,6 +29,8 @@ export async function reviewConfiguration() {
 }
 
 function extractJson(content: string) {
+  // Qwen3 and other reasoning models served through Ollama can prepend a <think> block; drop it before parsing.
+  content = content.replace(/<think>[\s\S]*?<\/think>/gi, "");
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(content);
   const text = fenced ? fenced[1] : content;
   const start = text.indexOf("{");

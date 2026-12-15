@@ -2,7 +2,9 @@
 
 Employees submit a GitHub repository URL, their GitHub username and an optional branch with each code DSR. For non-code work, they must upload at least one screenshot instead. Screenshot-only DSRs remain available for manual admin review; GitHub evidence is required for commit verification. The author account is self-reported, so the admin must confirm its attribution before running a review.
 
-In **DSR → employee report → AI evidence review**, an admin or super admin can run or refresh the assessment. Kryvo evaluates bounded GitHub evidence and produces an evidence-alignment score with claim-by-claim commit citations. Kryvo can be configured as an optional second reviewer. Scores are advisory, are not used for payroll or disciplinary automation, and do not measure hours worked. The UI explicitly states that a full day of effort cannot be established from commits alone.
+**Automatic review on submit:** when an employee saves a DSR, Kryvo reviews it in the background (`next/server` `after`), so the result is already waiting when an admin opens the report. It is skipped for DSRs with no linked repository (screenshot-only work) and when Kryvo is not configured; errors are stored on the review record and shown to the admin. If an employee edits the DSR within a minute of the last review, the auto-run is skipped by the cooldown and the admin can press refresh.
+
+In **DSR → employee report → AI evidence review**, an admin or super admin can also run or refresh the assessment. Kryvo evaluates bounded GitHub evidence and produces an evidence-alignment score with claim-by-claim commit citations. Kryvo can be configured as an optional second reviewer. Scores are advisory, are not used for payroll or disciplinary automation, and do not measure hours worked. The UI explicitly states that a full day of effort cannot be established from commits alone.
 
 ## Server configuration
 
@@ -23,6 +25,14 @@ Requests use only fixed GitHub and provider API hosts, reject redirects and enfo
 Provider requests contain DSR summary/accomplishments/blockers and bounded commit evidence, not employee emails, attachments, or provider credentials. All report text and repository content is treated as untrusted data by the review prompt. Providers have no tools. Structured outputs are validated again on the server; invented commit citations, invalid scores and incomplete responses are rejected. Kryvo Responses uses `store: false`.
 
 No commits yields **inconclusive**, not zero. A single provider failure yields **partial** with the surviving assessment explicitly labelled. Both failures show a retryable error. Scores differing by more than twenty points produce a disagreement notice. No automatic average or full-day verdict is generated.
+
+## Using a self-hosted model (Ollama, e.g. Qwen3 30B)
+
+The CRM talks to any OpenAI-compatible `/chat/completions` endpoint. In Settings → Kryvo AI set the URL to the Kryvo gateway (or directly to `http://<ollama-host>:11434/v1/chat/completions`) and the model to the exact `ollama list` name, e.g. `qwen3:30b-a3b-instruct-2507-q4_K_M`. Notes:
+
+- **Context length.** A DSR payload can reach ~15k tokens (48k characters of diffs plus instructions). Ollama's default context is 4k on GPUs under 24 GB and silently truncates the prompt. Start the server with `OLLAMA_CONTEXT_LENGTH=32768` (or larger) and check with `ollama ps`. `num_ctx` cannot be passed through the OpenAI-compatible endpoint.
+- **Thinking output.** Prefer an instruct (non-thinking) Qwen3 variant. `<think>` blocks are stripped before parsing, but they consume the token budget.
+- **Latency.** One provider call may take up to 120 seconds; the whole run has a 150-second budget.
 
 ## Persistence and concurrency
 
