@@ -5,7 +5,7 @@ import { isEnumValue } from "@/shared/lib/enum-value";
 import { revalidatePath } from "next/cache";
 import { getCurrentSession } from "@/features/auth/lib/auth-session";
 import { hashPassword } from "@/features/auth/lib/password";
-import { assertAdminOrManager } from "@/features/auth/lib/user-admin";
+import { assertAdminOrManager, assertSuperAdmin } from "@/features/auth/lib/user-admin";
 import { USER_ROLES, type UserRole } from "@/features/auth/lib/rbac";
 import { ProjectModel } from "@/database/mongodb/models/project";
 import { USER_STATUSES, UserModel, type UserStatus } from "@/database/mongodb/models/user";
@@ -21,7 +21,7 @@ export async function createManagedUser(
   const session = await getCurrentSession();
 
   try {
-    assertAdminOrManager(session);
+    assertSuperAdmin(session);
   } catch {
     return { error: "Only admin can create users." };
   }
@@ -144,6 +144,8 @@ export async function updateManagedUserAccess(
   const bankName = String(formData.get("bankName") ?? "").trim();
   const bankIfscCode = String(formData.get("bankIfscCode") ?? "").trim().toUpperCase();
   const panNumber = String(formData.get("panNumber") ?? "").trim().toUpperCase();
+  const newPassword = String(formData.get("newPassword") ?? "");
+  const confirmNewPassword = String(formData.get("confirmNewPassword") ?? "");
 
   if (
     !userId ||
@@ -201,6 +203,24 @@ export async function updateManagedUserAccess(
       panNumber,
     }),
   ];
+
+  if (newPassword || confirmNewPassword) {
+    try {
+      assertSuperAdmin(session);
+    } catch {
+      return { error: "Only Super Admin can change an employee password." };
+    }
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$/.test(newPassword)) {
+      return { error: "New password must be at least 8 characters and include upper, lower, number, and symbol." };
+    }
+    if (newPassword !== confirmNewPassword) {
+      return { error: "New password and confirmation do not match." };
+    }
+    updateOps.push(
+      UserModel.findByIdAndUpdate(userId, { passwordHash: await hashPassword(newPassword) }),
+      UserSessionModel.deleteMany({ userId }),
+    );
+  }
 
   // Kill all active sessions immediately when account is suspended or deleted
   if (status === "SUSPENDED") {

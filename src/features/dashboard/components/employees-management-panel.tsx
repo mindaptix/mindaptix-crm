@@ -815,6 +815,14 @@ export function EmployeesManagementPanel({
                               value={editTechStack}
                               onChangeValue={setEditTechStack}
                             />
+                            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-800">Super Admin only</p>
+                              <p className="mt-1 text-xs text-amber-700">Leave blank to keep the current password. Changing it signs the employee out of all active sessions.</p>
+                              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                                <Field autoComplete="new-password" label="New Password" name="newPassword" placeholder="Min 8 chars, upper, lower, number, symbol" type="password" required={false} />
+                                <Field autoComplete="new-password" label="Confirm New Password" name="confirmNewPassword" placeholder="Repeat new password" type="password" required={false} />
+                              </div>
+                            </div>
                           </div>
                         ) : null}
 
