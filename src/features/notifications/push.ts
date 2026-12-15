@@ -91,7 +91,7 @@ async function sendToToken(account: ServiceAccount, accessToken: string, token: 
         token,
         notification: { title: message.title.slice(0, 160), body: message.body.slice(0, 500) },
         data: { title: message.title, body: message.body, ...(message.data ?? {}) },
-        android: { priority: "HIGH", notification: { channel_id: "crm_alerts", sound: "default" } },
+        android: { priority: "HIGH", notification: { sound: "default" } },
         apns: { payload: { aps: { sound: "default" } } },
       },
     }),
