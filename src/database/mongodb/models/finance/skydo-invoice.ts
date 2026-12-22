@@ -14,6 +14,8 @@ const skydoInvoiceSchema = new mongoose.Schema(
     dueDate: { type: String, trim: true, default: "" },
     paidDate: { type: String, trim: true, default: "" },
     inrReceived: { type: Number, default: 0 },
+    /** Super Admin marked it paid in the CRM before Skydo's export showed it as paid. */
+    markedPaidManually: { type: Boolean, default: false },
     projectId: { type: String, trim: true, default: "", index: true },
   },
   baseSchemaOptions,

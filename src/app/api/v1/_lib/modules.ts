@@ -120,7 +120,7 @@ function buildCeoSummary(
     receivedLastMonth,
     toCollect: Math.round(pendingTotal + s.oneTimePending),
     pendingCount: pending.length,
-    overdue: pending.filter((r) => r.overdue).map((r) => ({ client: r.client, amountInr: Math.round(r.amountInr), date: r.date, estimate: r.estimate })),
+    overdue: pending.filter((r) => r.overdue).map((r) => ({ id: r.id, source: r.source, client: r.client, ref: r.ref, amountInr: Math.round(r.amountInr), date: r.date, estimate: r.estimate })),
     activeClients,
     monthly,
     topClients: [...byClient.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, value]) => ({ name, value: Math.round(value) })),

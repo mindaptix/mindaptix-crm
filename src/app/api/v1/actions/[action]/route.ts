@@ -7,7 +7,7 @@ import { createClientMeeting } from "@/features/dashboard/actions/client-meeting
 import { createClient, deleteClient } from "@/features/dashboard/actions/clients";
 import { deleteEmployeeDocument, uploadEmployeeDocument } from "@/features/dashboard/actions/documents";
 import { markExpensePaid, reviewExpense, submitExpense } from "@/features/dashboard/actions/expenses";
-import { deleteFinanceEntry, saveFinanceEntry } from "@/features/dashboard/actions/finance";
+import { deleteFinanceEntry, markSkydoInvoicePaid, saveFinanceEntry } from "@/features/dashboard/actions/finance";
 import { addHoliday, deleteHoliday } from "@/features/dashboard/actions/holidays";
 import { applyLeaveRequest, deleteLeaveRequest, reviewLeaveRequest } from "@/features/dashboard/actions/leaves";
 import { addManualDeduction, generatePayslip, markPayslipPaid, setSalaryStructure } from "@/features/dashboard/actions/payroll";
@@ -122,6 +122,7 @@ const ACTIONS: Record<string, ActionEntry> = {
   "payment.delete": form(deleteClientPayment),
   "payment.mark-received": state(markPaymentReceived),
   "payment.add-installment": state(addPaymentInstallment),
+  "payment.mark-skydo-paid": state(markSkydoInvoicePaid),
   "finance.save": state(saveFinanceEntry),
   "finance.delete": state(deleteFinanceEntry),
   // Settings & profile

@@ -300,7 +300,7 @@ export async function markPaymentReceived(
 
   await connectDb();
 
-  const payment = await SalesPaymentModel.findById(paymentId, { amount: 1, status: 1 }).lean();
+  const payment = await SalesPaymentModel.findById(paymentId, { amount: 1, status: 1, transactions: 1 }).lean();
 
   if (!payment) {
     return { error: "Payment record not found." };
@@ -317,10 +317,19 @@ export async function markPaymentReceived(
   const today = new Date().toISOString().slice(0, 10);
   const newStatus: SalesPaymentStatus = clamped >= totalAmount ? "PAID" : clamped > 0 ? "PARTIAL" : "PENDING";
 
+  // Records with installments are reported from those installments, so log the remainder as one too.
+  const installments = (payment as unknown as { transactions?: { txAmount?: number }[] }).transactions ?? [];
+  const remainder = clamped - installments.reduce((sum, t) => sum + Number(t.txAmount ?? 0), 0);
+
   await SalesPaymentModel.findByIdAndUpdate(paymentId, {
-    receivedAmount: clamped,
-    receivedDate: clamped > 0 ? today : "",
-    status: newStatus,
+    $set: {
+      receivedAmount: clamped,
+      receivedDate: clamped > 0 ? today : "",
+      status: newStatus,
+    },
+    ...(installments.length && remainder > 0
+      ? { $push: { transactions: { txDate: today, txAmount: remainder, note: "Marked received", createdAt: new Date() } } }
+      : {}),
   });
 
   revalidatePath("/dashboard/payments");

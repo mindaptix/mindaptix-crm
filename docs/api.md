@@ -372,6 +372,7 @@ names are the web form's field names. Booleans become checkbox values. Response 
 | `holiday.delete` | `holidayId` |
 | `document.upload` / `document.delete` | multipart file / `documentId` |
 | `client.*`, `client-account.*`, `meeting.create`, `lead.*`, `payment.*`, `finance.*` | Same fields as the web forms |
+| `payment.mark-skydo-paid` | `invoiceNo`, `receivedInr` (₹ that reached the bank for this payment), `paidDate` (YYYY-MM-DD, default today). Super Admin only |
 | `settings.company` | Company and office settings (Super Admin, Admin) |
 | `account.profile` | `fullName, email, phone, designation, department, dateOfBirth, address, emergencyContact` |
 | `account.password` | `currentPassword, newPassword, confirmPassword` |

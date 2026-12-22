@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { SkydoInvoiceView } from "@/features/finance/page-data";
 import type { ClientPaymentEntry } from "@/features/payments/types";
+import { MarkPaidButton } from "@/features/payments/components/mark-paid-button";
 import { buildPaymentRows, type PaymentRow } from "@/features/payments/payment-rows";
 
 const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
@@ -94,7 +95,7 @@ export function PaymentLedger({ skydo, payments, projects }: { skydo: SkydoInvoi
       ) : null}
       <div className="overflow-x-auto border-t border-slate-200">
         <table className="min-w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{["Date", "Client", "Project", "Invoice", "Source", "Received", "Pending"].map((h) => <th className="px-4 py-2 font-medium" key={h}>{h}</th>)}</tr></thead>
+          <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{["Date", "Client", "Project", "Invoice", "Source", "Received", "Pending", ""].map((h) => <th className="px-4 py-2 font-medium" key={h}>{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
             {shown.map((r) => (
               <tr key={r.key}>
@@ -105,9 +106,10 @@ export function PaymentLedger({ skydo, payments, projects }: { skydo: SkydoInvoi
                 <td className="px-4 py-2 text-slate-500">{r.source}</td>
                 <td className="px-4 py-2 text-emerald-700">{r.kind === "RECEIVED" ? inr(r.amountInr) : ""}</td>
                 <td className="px-4 py-2 font-semibold text-amber-700">{r.kind === "PENDING" ? `${r.estimate ? "≈ " : ""}${inr(r.amountInr)}` : ""}</td>
+                <td className="px-4 py-2">{r.kind === "PENDING" ? <MarkPaidButton amountInr={r.amountInr} client={r.client} estimate={r.estimate} id={r.id} source={r.source} /> : null}</td>
               </tr>
             ))}
-            {shown.length === 0 ? <tr><td className="px-4 py-6 text-center text-slate-500" colSpan={7}>Is filter mein koi payment nahi.</td></tr> : null}
+            {shown.length === 0 ? <tr><td className="px-4 py-6 text-center text-slate-500" colSpan={8}>Is filter mein koi payment nahi.</td></tr> : null}
           </tbody>
         </table>
       </div>

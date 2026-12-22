@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { importSkydoCsv, linkSkydoClientToProject } from "@/features/dashboard/actions/finance";
+import { MarkPaidButton } from "@/features/payments/components/mark-paid-button";
 import { inrRates } from "@/features/payments/payment-rows";
 
 type SkydoInvoice = { invoiceNo: string; clientName: string; status: string; currency: string; amount: number; outstanding: number; invoiceDate: string; dueDate: string; paidDate: string; projectId: string; inrReceived: number };
@@ -86,7 +87,7 @@ export function SkydoSection({ invoices, projects }: { invoices: SkydoInvoice[];
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{["Invoice", "Client", "Status", "Received (₹)", "Pending (₹)", "Due"].map((x) => <th className="px-4 py-2 font-medium" key={x}>{x}</th>)}</tr></thead>
+              <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr>{["Invoice", "Client", "Status", "Received (₹)", "Pending (₹)", "Due", ""].map((x) => <th className="px-4 py-2 font-medium" key={x}>{x}</th>)}</tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((i) => (
                   <tr key={i.invoiceNo}>
@@ -96,9 +97,10 @@ export function SkydoSection({ invoices, projects }: { invoices: SkydoInvoice[];
                     <td className="px-4 py-2 text-slate-700">{received(i) ? inr(received(i)) : "—"}</td>
                     <td className={`px-4 py-2 ${i.outstanding > 0 ? "font-semibold text-amber-700" : "text-slate-400"}`}>{i.outstanding > 0 ? `${isEstimate(i) ? "≈ " : ""}${inr(pendingInr(i))}` : "—"}</td>
                     <td className={`px-4 py-2 ${i.outstanding > 0 && i.dueDate && i.dueDate < today ? "font-semibold text-rose-700" : "text-slate-600"}`}>{i.dueDate || "—"}</td>
+                    <td className="px-4 py-2">{i.outstanding > 0 ? <MarkPaidButton amountInr={pendingInr(i)} client={i.clientName} estimate={isEstimate(i)} id={i.invoiceNo} source="Skydo" /> : null}</td>
                   </tr>
                 ))}
-                {rows.length === 0 ? <tr><td className="px-4 py-4 text-center text-slate-500" colSpan={6}>Koi pending invoice nahi.</td></tr> : null}
+                {rows.length === 0 ? <tr><td className="px-4 py-4 text-center text-slate-500" colSpan={7}>Koi pending invoice nahi.</td></tr> : null}
               </tbody>
             </table>
           </div>

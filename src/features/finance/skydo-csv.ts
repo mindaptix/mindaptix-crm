@@ -81,3 +81,22 @@ export function parseSkydoCsv(text: string): ParsedSkydoInvoice[] {
   }
   return out;
 }
+
+/**
+ * What an import may write on an invoice. Dates and ₹ the export leaves blank keep the CRM's value.
+ * An invoice the Super Admin marked paid is not reopened by an export that still shows it unpaid;
+ * once Skydo shows it paid, Skydo's data wins.
+ */
+export function skydoImportUpdate(inv: ParsedSkydoInvoice, markedPaidManually: boolean): Partial<ParsedSkydoInvoice> & { markedPaidManually?: boolean } {
+  const { status, outstanding, invoiceDate, dueDate, paidDate, inrReceived, ...base } = inv;
+  const details = { ...base, ...(invoiceDate ? { invoiceDate } : {}), ...(dueDate ? { dueDate } : {}) };
+  if (markedPaidManually && outstanding > 0) return details;
+  return {
+    ...details,
+    status,
+    outstanding,
+    ...(paidDate ? { paidDate } : {}),
+    ...(inrReceived ? { inrReceived } : {}),
+    ...(markedPaidManually ? { markedPaidManually: false } : {}),
+  };
+}
