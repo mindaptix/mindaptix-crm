@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import connectDb from "@/database/mongodb/connect";
+import { NotificationModel } from "@/database/mongodb/models/notification";
 import { TaskModel } from "@/database/mongodb/models/task";
 import { jsonOk, jsonError } from "@/app/api/v1/_lib/http";
 import { missedTaskDeadline, taskDeadline } from "@/features/tasks/deadline";
@@ -49,5 +50,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ta
     revalidatePath("/dashboard/tasks");
     revalidatePath("/dashboard");
     return jsonOk({ id: taskId, status, previousStatus: task.status, changed: true });
+  } catch (error) { return adminError(error); }
+}
+
+/** DELETE /api/v1/admin/tasks/:id: permanently deletes a task and its assignment notifications (same as the Delete button). */
+export async function DELETE(_request: Request, { params }: { params: Promise<{ taskId: string }> }) {
+  try {
+    await requireAdmin();
+    const { taskId } = await params;
+    await connectDb();
+    const task = await TaskModel.findById(taskId, { title: 1 }).lean();
+    if (!task) return jsonError(404, { error: "Task not found." });
+    await Promise.all([
+      TaskModel.findByIdAndDelete(taskId),
+      NotificationModel.deleteMany({ sourceKey: { $regex: `^task-assigned:${taskId}` } }),
+    ]);
+    revalidatePath("/dashboard/tasks");
+    revalidatePath("/dashboard/reports");
+    revalidatePath("/dashboard");
+    return jsonOk({ id: taskId, title: task.title, deleted: true });
   } catch (error) { return adminError(error); }
 }

@@ -277,6 +277,7 @@ Auth: signed-in Super Admin session, or `Authorization: Bearer <token>` where th
 | GET | `/api/v1/admin/employees` | Active staff with open / overdue / awaiting-review task counts |
 | GET | `/api/v1/admin/tasks?employee=gaurav&date=today&status=open&q=ppcc` | Tasks across all employees (status: `open` default, `all`, or a task status) |
 | PATCH | `/api/v1/admin/tasks/:id` `{ "status": "CLOSED", "note": "..." }` | Close / reject / fail / reopen a task; notifies the employee |
+| DELETE | `/api/v1/admin/tasks/:id` | Permanently delete a task and its assignment notifications |
 | POST | `/api/v1/admin/voice-task` `{ "text": "Vishal ke liye ABC project par login page fix karne ka task, kal 6 baje tak" }` | Voice task (Super Admin, signed-in session): Kryvo reads the command and returns a `draft` (employee, project, title, description, due date/time, priority). Nothing is saved. |
 | POST | `/api/v1/admin/voice-task` `{ "create": true, "employeeId", "projectId", "title", "description", "dueDate", "dueTime", "priority", "labels" }` | Creates the confirmed voice task (same rules and notification as `task.create`) and adds the employee to the project team |
 | GET | `/api/v1/admin/projects?q=ppcc` | Projects with status, team, tech stack, repos |
