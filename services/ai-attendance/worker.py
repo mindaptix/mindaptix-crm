@@ -11,6 +11,7 @@ import sys
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import aiohttp
@@ -51,6 +52,19 @@ def classify_desks(boxes, zones):
         occupied = None if len(matches) > 1 or any(b[2] < .65 for b in matches) else bool(matches)
         observations.append({"deskId": zone["deskId"], "occupied": occupied})
     return observations
+
+def clock_offset(date_header, sent_at, received_at):
+    """Seconds to add to this host's clock to match the CRM's clock.
+
+    The CRM rejects observations older than 15 seconds, so a host whose time
+    sync is broken would otherwise have every update refused.
+    """
+    try:
+        crm_time = parsedate_to_datetime(date_header).timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+    # The header has whole-second precision, so aim for the middle of that second.
+    return crm_time + .5 - (sent_at + received_at) / 2
 
 async def camera_loop():
     global latest_frame, latest_frame_time, last_error
@@ -110,7 +124,9 @@ async def detection_loop():
                 if latest_frame is None or time.monotonic() - latest_frame_time > 10:
                     await asyncio.sleep(2)
                     continue
+                sent_at = time.time()
                 async with http.get(base + "/api/v1/ai/desks") as response:
+                    offset = clock_offset(response.headers.get("Date"), sent_at, time.time())
                     response.raise_for_status()
                     zones = (await response.json())["zones"]
                 frame, frame_time = latest_frame.copy(), latest_frame_time
@@ -124,7 +140,7 @@ async def detection_loop():
                 desks = classify_desks(boxes, zones)
                 unknown = any(d["occupied"] is None for d in desks)
                 counts = {"personCount": len(boxes), "occupiedDesks": sum(d["occupied"] is True for d in desks), "totalDesks": len(zones), "desks": desks,
-                          "capturedAt": datetime.fromtimestamp(time.time()-(time.monotonic()-frame_time), timezone.utc).isoformat()}
+                          "capturedAt": datetime.fromtimestamp(time.time()+offset-(time.monotonic()-frame_time), timezone.utc).isoformat()}
                 async with http.post(base + "/api/v1/ai/occupancy", json=counts) as response:
                     response.raise_for_status()
                 # Authorized preview only. Raw frames are never written to disk.
