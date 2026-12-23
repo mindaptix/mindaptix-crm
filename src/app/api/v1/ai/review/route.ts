@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getCurrentSession } from "@/features/auth/lib/auth-session";
 import connectDb from "@/database/mongodb/connect";
 import { AiDeskSession } from "@/features/ai-attendance/desk-models";
-import { emptyDeskState } from "@/features/ai-attendance/break-engine";
+import { DAILY_BREAK_LIMIT_SECONDS, emptyDeskState } from "@/features/ai-attendance/break-engine";
+import { withdrawBreakLimit } from "@/features/ai-attendance/desk-service";
 
 export async function PATCH(request: Request) {
   const session=await getCurrentSession();
@@ -16,5 +17,6 @@ export async function PATCH(request: Request) {
   if(!current) return NextResponse.json({error:"Session not found."},{status:404});
   const result=await AiDeskSession.updateOne({_id:current._id,revision:current.revision},{$set:{state:{...emptyDeskState(),breakSeconds:body.breakSeconds,events:current.state.events??[]}},$push:{reviews:{actorId:session.user.id,reason:body.reason.trim(),breakSeconds:body.breakSeconds,at:new Date()}},$inc:{revision:1}});
   if(!result.modifiedCount) return NextResponse.json({error:"Session changed. Refresh and review again."},{status:409});
+  if(current.breakLimitNotifiedAt && body.breakSeconds<DAILY_BREAK_LIMIT_SECONDS) await withdrawBreakLimit(current._id,current.userId,current.dateKey);
   return NextResponse.json({ok:true});
 }

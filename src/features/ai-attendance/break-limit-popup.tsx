@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-
-const LIMIT = 60 * 60;
+import { DAILY_BREAK_LIMIT_SECONDS, totalBreakSeconds } from "./break-engine";
 
 // Shows once per day when the signed-in employee's AI-tracked breaks reach 1 hour.
 export function BreakLimitPopup({ userId, dateKey }: { userId: string; dateKey: string }) {
@@ -16,10 +15,8 @@ export function BreakLimitPopup({ userId, dateKey }: { userId: string; dateKey: 
         if (!r.ok) return;
         const data = await r.json();
         const mine = (data.sessions ?? []).find((s: { userId: string }) => s.userId === userId);
-        if (!mine) return;
-        const st = mine.state ?? {};
-        const total = (st.breakSeconds ?? 0) + (st.breakStartedAt ? Math.floor((Date.now() - st.breakStartedAt) / 1000) : 0);
-        if (active && (mine.breakLimitNotifiedAt || total >= LIMIT)) setOpen(true);
+        if (!mine?.state) return;
+        if (active && totalBreakSeconds(mine.state) >= DAILY_BREAK_LIMIT_SECONDS) setOpen(true);
       } catch { /* Try again on the next poll. */ }
     }
     void check();

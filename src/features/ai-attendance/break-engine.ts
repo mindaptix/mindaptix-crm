@@ -5,6 +5,20 @@ export type DeskState = {
 };
 export const emptyDeskState = (): DeskState => ({ lastSeenAt: 0, lastOccupiedAt: 0, absentSince: null, returnSince: null, breakStartedAt: null, breakSeconds: 0, requiresReview: false, events: [] });
 
+export const DAILY_BREAK_LIMIT_SECONDS = 60 * 60;
+
+// Length of the break in progress, up to the last camera observation. Once a
+// session needs review its open break is unverified, so it must not keep growing.
+export function openBreakSeconds(state: DeskState) {
+  if (state.requiresReview || state.breakStartedAt === null) return 0;
+  return Math.max(0, Math.floor(((state.returnSince ?? state.lastSeenAt) - state.breakStartedAt) / 1000));
+}
+
+// The one break total used by the limit warning, the popup and the break table.
+export function totalBreakSeconds(state: DeskState) {
+  return state.breakSeconds + openBreakSeconds(state);
+}
+
 // Only desk occupancy is inferred. Identity is bound by the authenticated employee.
 export function observeDesk(previous: DeskState, occupied: boolean | null, now: number): DeskState {
   if (now <= previous.lastSeenAt || previous.requiresReview) return previous;
