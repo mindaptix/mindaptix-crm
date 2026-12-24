@@ -33,6 +33,27 @@ export function PayrollPanel({ data, canManage }: PayrollPanelProps) {
   const [payslipState, payslipAction, payslipPending] = useActionState(generatePayslip, SALARY_INITIAL);
   const [paidState, paidAction, paidPending] = useActionState(markPayslipPaid, SALARY_INITIAL);
   const [deductionState, deductionAction, deductionPending] = useActionState(addManualDeduction, SALARY_INITIAL);
+  const [removeMonth, setRemoveMonth] = useState(data.selectedMonthKey);
+  const [removeState, setRemoveState] = useState<{ error?: string; success?: string }>({});
+  const [removePending, setRemovePending] = useState(false);
+
+  async function removeMonthlyDeductions() {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(removeMonth)) return setRemoveState({ error: "Select a valid month." });
+    if (!window.confirm(`Remove all manual deductions for ${removeMonth}? This cannot be undone.`)) return;
+    setRemovePending(true);
+    setRemoveState({});
+    try {
+      const response = await fetch(`/api/v1/admin/payroll/deductions?monthKey=${encodeURIComponent(removeMonth)}`, { method: "DELETE" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not remove deductions.");
+      setRemoveState({ success: `${result.removedCount ?? 0} deduction(s) removed for ${removeMonth}.` });
+      window.location.reload();
+    } catch (error) {
+      setRemoveState({ error: error instanceof Error ? error.message : "Could not remove deductions." });
+    } finally {
+      setRemovePending(false);
+    }
+  }
 
   return (
     <div className="space-y-5 px-3 py-3 sm:px-7 sm:py-6">
@@ -85,6 +106,18 @@ export function PayrollPanel({ data, canManage }: PayrollPanelProps) {
               </ul>
             </div>
           ) : null}
+          <div className="mt-5 border-t border-rose-100 pt-4">
+            <h4 className="text-sm font-semibold text-rose-800">Remove monthly deductions</h4>
+            <p className="mt-1 text-sm text-slate-500">Super Admin only. This removes manual deductions for the selected month and cannot be undone.</p>
+            {removeState.error ? <Feedback>{removeState.error}</Feedback> : null}
+            {removeState.success ? <Feedback tone="success">{removeState.success}</Feedback> : null}
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+              <InputField label="Month" name="removeMonth" value={removeMonth} onChange={(event) => setRemoveMonth(event.target.value)} type="month" />
+              <Button className="border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 sm:w-auto" disabled={removePending} onClick={removeMonthlyDeductions} type="button">
+                {removePending ? "Removing..." : "Remove deductions"}
+              </Button>
+            </div>
+          </div>
         </section>
       ) : null}
 
@@ -405,7 +438,7 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
-function InputField({ label, name, type = "text", placeholder, defaultValue }: { defaultValue?: string; label: string; name: string; placeholder: string; type?: string }) {
+function InputField({ label, name, type = "text", placeholder, defaultValue, value, onChange }: { defaultValue?: string; label: string; name: string; placeholder?: string; type?: string; value?: string; onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void }) {
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-medium text-slate-700">{label}</span>
@@ -413,8 +446,10 @@ function InputField({ label, name, type = "text", placeholder, defaultValue }: {
         className={`w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 ${type === "date" || type === "month" ? "[color-scheme:light]" : ""}`}
         defaultValue={defaultValue}
         name={name}
-        placeholder={placeholder}
+        onChange={onChange}
+        placeholder={placeholder ?? ""}
         type={type}
+        value={value}
       />
     </label>
   );
